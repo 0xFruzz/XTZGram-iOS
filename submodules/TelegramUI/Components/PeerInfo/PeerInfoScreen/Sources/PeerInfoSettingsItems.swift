@@ -25,6 +25,7 @@ enum SettingsSection: Int, CaseIterable {
     case proxy
     case apps
     case shortcuts
+    case xtzgram
     case advanced
     case payment
     case extra
@@ -261,6 +262,11 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         interaction.openSettings(.chatFolders)
     }))
     
+    let xtzBadges: [String] = [XtzConfig.wsProxyEnabled ? "WS" : nil, XtzConfig.ghostModeEnabled ? "Ghost" : nil].compactMap { $0 }
+    items[.xtzgram]!.append(PeerInfoScreenDisclosureItem(id: 99, label: xtzBadges.isEmpty ? .none : .text(xtzBadges.joined(separator: " • ")), text: "XTZGram", icon: PresentationResourcesSettings.xtzgram, action: {
+        interaction.openSettings(.xtzgram)
+    }))
+
     let notificationsWarning: Bool
     if let settings = data.globalSettings {
         notificationsWarning = shouldDisplayNotificationsPermissionWarning(status: settings.notificationAuthorizationStatus, suppressed:  settings.notificationWarningSuppressed)
@@ -272,10 +278,6 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     }))
     items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 1, text: presentationData.strings.Settings_PrivacySettings, icon: PresentationResourcesSettings.security, action: {
         interaction.openSettings(.privacyAndSecurity)
-    }))
-    let xtzBadges: [String] = [XtzConfig.wsProxyEnabled ? "WS" : nil, XtzConfig.ghostModeEnabled ? "Ghost" : nil].compactMap { $0 }
-    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 99, label: xtzBadges.isEmpty ? .none : .text(xtzBadges.joined(separator: " • ")), text: "XTZGram", icon: PresentationResourcesSettings.security, action: {
-        interaction.openSettings(.xtzgram)
     }))
     items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 2, text: presentationData.strings.Settings_ChatSettings, icon: PresentationResourcesSettings.dataAndStorage, action: {
         interaction.openSettings(.dataAndStorage)

@@ -116,7 +116,59 @@ let colorPurple = UIColor(rgb: 0xAF52DE)
 let colorGray = UIColor(rgb: 0x8E8E93)
 let colorViolet = UIColor(rgb: 0x5E5CE6)
 
+private func renderXtzSettingsIcon() -> UIImage? {
+    let base64 = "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"
+    let glyphImage: UIImage? = Data(base64Encoded: base64).flatMap { UIImage(data: $0) }
+    return generateImage(CGSize(width: 30.0, height: 30.0), contextGenerator: { size, context in
+        let bounds = CGRect(origin: CGPoint(), size: size)
+        context.clear(bounds)
+
+        var locations: [CGFloat] = [0.0, 1.0]
+        let colors: [CGColor] = [UIColor(rgb: 0xCE5777).cgColor, UIColor(rgb: 0x6E2440).cgColor]
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        if let gradient = CGGradient(colorsSpace: colorSpace, colors: colors as CFArray, locations: &locations) {
+            context.drawLinearGradient(gradient, start: CGPoint(x: size.width, y: size.height), end: CGPoint(x: 0.0, y: 0.0), options: CGGradientDrawingOptions())
+        }
+
+        if let gradientImage, let cgImage = gradientImage.cgImage {
+            context.setBlendMode(.plusLighter)
+            context.draw(cgImage, in: CGRect(origin: .zero, size: size))
+        }
+
+        if let backdropImage, let cgImage = backdropImage.cgImage {
+            context.setBlendMode(.overlay)
+            context.draw(cgImage, in: CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: size))
+        }
+
+        context.setBlendMode(.normal)
+
+        if let image = glyphImage, let maskImage = image.cgImage {
+            let imageSize = CGSize(width: 21.0, height: 21.0)
+            let imageRect = CGRect(origin: CGPoint(x: (bounds.width - imageSize.width) * 0.5, y: (bounds.height - imageSize.height) * 0.5), size: imageSize)
+            context.saveGState()
+            context.clip(to: imageRect, mask: maskImage)
+            context.setFillColor(UIColor.white.cgColor)
+            context.fill(imageRect)
+            context.restoreGState()
+        }
+
+        let outerPath = UIBezierPath(rect: CGRect(origin: .zero, size: size))
+        let innerPath = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 8.0)
+        outerPath.append(innerPath)
+
+        context.saveGState()
+        outerPath.usesEvenOddFillRule = true
+        context.addPath(outerPath.cgPath)
+        context.clip(using: .evenOdd)
+
+        context.setBlendMode(.clear)
+        context.fill(CGRect(origin: .zero, size: size))
+        context.restoreGState()
+    })
+}
+
 public struct PresentationResourcesSettings {
+    public static let xtzgram = renderXtzSettingsIcon()
     public static let proxy = renderSettingsIcon(name: "Item List/Icons/Proxy", backgroundColors: [colorGreen])
     public static let savedMessages = renderSettingsIcon(name: "Item List/Icons/SavedMessages", backgroundColors: [colorBlue])
     public static let recentCalls = renderSettingsIcon(name: "Item List/Icons/Phone", backgroundColors: [colorGreen])

@@ -80,6 +80,11 @@ enum SettingsRowBuilder {
         let bots = data.globalSettings?.bots ?? []
 
         for (section, rows) in model {
+            if section == .advanced {
+                let xtzBadges: [String] = [XtzConfig.wsProxyEnabled ? "WS" : nil, XtzConfig.ghostModeEnabled ? "Ghost" : nil].compactMap { $0 }
+                let xtzRow = disclosure("xtzgram", icon: PresentationResourcesSettings.xtzgram, title: "XTZGram", value: xtzBadges.isEmpty ? .none : .text(xtzBadges.joined(separator: " • ")), destination: .xtzgram)
+                sections.append(ProfileSectionStackView.Section(id: "settings.xtzgram", header: nil, rows: [xtzRow], footer: nil))
+            }
             var cardRows: [ProfileInfoCardView.Row] = []
             for row in rows {
                 switch row {
@@ -211,8 +216,6 @@ enum SettingsRowBuilder {
                     cardRows.append(disclosure("notifications", icon: PresentationResourcesSettings.notifications, title: strings.Settings_NotificationsAndSounds, value: warning ? .roundBadge("!", theme.list.itemDestructiveColor) : .none, valueAccessibilityText: warning ? strings.VoiceOver_TabBar_AttentionRequired : nil, destination: .notificationsAndSounds))
                 case .privacy:
                     cardRows.append(disclosure("privacy", icon: PresentationResourcesSettings.security, title: strings.Settings_PrivacySettings, destination: .privacyAndSecurity))
-                    let xtzBadges: [String] = [XtzConfig.wsProxyEnabled ? "WS" : nil, XtzConfig.ghostModeEnabled ? "Ghost" : nil].compactMap { $0 }
-                    cardRows.append(disclosure("xtzgram", icon: PresentationResourcesSettings.security, title: "XTZGram", value: xtzBadges.isEmpty ? .none : .text(xtzBadges.joined(separator: " • ")), destination: .xtzgram))
                 case .dataAndStorage:
                     cardRows.append(disclosure("dataAndStorage", icon: PresentationResourcesSettings.dataAndStorage, title: strings.Settings_ChatSettings, destination: .dataAndStorage))
                 case .appearance:
