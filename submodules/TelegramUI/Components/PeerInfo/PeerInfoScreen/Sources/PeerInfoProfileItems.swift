@@ -180,7 +180,7 @@ func infoItems(
             ))
         }
         
-        if let phone = user.phone {
+        if !XtzConfig.hidePhoneNumber, let phone = user.phone {
             let formattedPhone = formatPhoneNumber(context: context, number: phone)
             let label: String
             if formattedPhone.hasPrefix("+888 ") {
@@ -192,6 +192,14 @@ func infoItems(
                 interaction.openPhone(phone, node, nil, progress)
             }, longTapAction: nil, contextAction: { node, gesture, _ in
                 interaction.openPhone(phone, node, gesture, nil)
+            }, requestLayout: { animated in
+                interaction.requestLayout(animated)
+            }))
+        }
+        if XtzConfig.showUserIds {
+            let idText = "\(user.id.id._internalGetInt64Value())"
+            items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 9901, label: "ID", text: idText, textColor: .primary, action: { _, _ in
+                UIPasteboard.general.string = idText
             }, requestLayout: { animated in
                 interaction.requestLayout(animated)
             }))

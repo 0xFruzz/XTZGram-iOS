@@ -4,12 +4,20 @@ import Display
 import SwiftSignalKit
 import TelegramCore
 import TelegramPresentationData
+import TelegramUIPreferences
 import ItemListUI
 import PresentationDataUtils
 import AccountContext
 import AlertUI
+import UndoUI
 
 private final class XtzSettingsControllerArguments {
+    let toggleWsProxy: (Bool) -> Void
+    let restartWsProxy: () -> Void
+    let applyBerryPlum: () -> Void
+    let resetTheme: () -> Void
+    let toggleHidePhone: (Bool) -> Void
+    let toggleShowUserIds: (Bool) -> Void
     let toggleGhostMode: (Bool) -> Void
     let toggleSuppressOnline: (Bool) -> Void
     let toggleSuppressTyping: (Bool) -> Void
@@ -23,6 +31,12 @@ private final class XtzSettingsControllerArguments {
     let clearArchive: () -> Void
 
     init(
+        toggleWsProxy: @escaping (Bool) -> Void,
+        restartWsProxy: @escaping () -> Void,
+        applyBerryPlum: @escaping () -> Void,
+        resetTheme: @escaping () -> Void,
+        toggleHidePhone: @escaping (Bool) -> Void,
+        toggleShowUserIds: @escaping (Bool) -> Void,
         toggleGhostMode: @escaping (Bool) -> Void,
         toggleSuppressOnline: @escaping (Bool) -> Void,
         toggleSuppressTyping: @escaping (Bool) -> Void,
@@ -35,6 +49,12 @@ private final class XtzSettingsControllerArguments {
         openArchive: @escaping () -> Void,
         clearArchive: @escaping () -> Void
     ) {
+        self.toggleWsProxy = toggleWsProxy
+        self.restartWsProxy = restartWsProxy
+        self.applyBerryPlum = applyBerryPlum
+        self.resetTheme = resetTheme
+        self.toggleHidePhone = toggleHidePhone
+        self.toggleShowUserIds = toggleShowUserIds
         self.toggleGhostMode = toggleGhostMode
         self.toggleSuppressOnline = toggleSuppressOnline
         self.toggleSuppressTyping = toggleSuppressTyping
@@ -50,6 +70,8 @@ private final class XtzSettingsControllerArguments {
 }
 
 private enum XtzSettingsSection: Int32 {
+    case wsProxy
+    case appearance
     case ghost
     case content
     case archive
@@ -57,6 +79,18 @@ private enum XtzSettingsSection: Int32 {
 }
 
 private enum XtzSettingsEntry: ItemListNodeEntry {
+    case wsProxyHeader
+    case wsProxyMaster(Bool)
+    case wsProxyStatus(String)
+    case wsProxyFooter
+
+    case appearanceHeader
+    case applyBerryPlum
+    case resetTheme
+    case hidePhone(Bool)
+    case showUserIds(Bool)
+    case appearanceFooter
+
     case ghostHeader
     case ghostMaster(Bool)
     case suppressOnline(Bool, enabled: Bool)
@@ -81,6 +115,10 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
 
     var section: ItemListSectionId {
         switch self {
+        case .wsProxyHeader, .wsProxyMaster, .wsProxyStatus, .wsProxyFooter:
+            return XtzSettingsSection.wsProxy.rawValue
+        case .appearanceHeader, .applyBerryPlum, .resetTheme, .hidePhone, .showUserIds, .appearanceFooter:
+            return XtzSettingsSection.appearance.rawValue
         case .ghostHeader, .ghostMaster, .suppressOnline, .suppressTyping, .suppressReadReceipts, .suppressStoryViews, .ghostFooter:
             return XtzSettingsSection.ghost.rawValue
         case .contentHeader, .allowProtectedCopy, .keepViewOnce, .contentFooter:
@@ -94,24 +132,34 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
 
     var stableId: Int32 {
         switch self {
-        case .ghostHeader: return 0
-        case .ghostMaster: return 1
-        case .suppressOnline: return 2
-        case .suppressTyping: return 3
-        case .suppressReadReceipts: return 4
-        case .suppressStoryViews: return 5
-        case .ghostFooter: return 6
-        case .contentHeader: return 10
-        case .allowProtectedCopy: return 11
-        case .keepViewOnce: return 12
-        case .contentFooter: return 13
-        case .archiveHeader: return 20
-        case .archiveDeleted: return 21
-        case .archiveEdited: return 22
-        case .openArchive: return 23
-        case .clearArchive: return 24
-        case .archiveFooter: return 25
-        case .aboutFooter: return 30
+        case .wsProxyHeader: return 0
+        case .wsProxyMaster: return 1
+        case .wsProxyStatus: return 2
+        case .wsProxyFooter: return 3
+        case .appearanceHeader: return 10
+        case .applyBerryPlum: return 11
+        case .resetTheme: return 12
+        case .hidePhone: return 13
+        case .showUserIds: return 14
+        case .appearanceFooter: return 15
+        case .ghostHeader: return 20
+        case .ghostMaster: return 21
+        case .suppressOnline: return 22
+        case .suppressTyping: return 23
+        case .suppressReadReceipts: return 24
+        case .suppressStoryViews: return 25
+        case .ghostFooter: return 26
+        case .contentHeader: return 30
+        case .allowProtectedCopy: return 31
+        case .keepViewOnce: return 32
+        case .contentFooter: return 33
+        case .archiveHeader: return 40
+        case .archiveDeleted: return 41
+        case .archiveEdited: return 42
+        case .openArchive: return 43
+        case .clearArchive: return 44
+        case .archiveFooter: return 45
+        case .aboutFooter: return 50
         }
     }
 
@@ -122,6 +170,40 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
         let arguments = arguments as! XtzSettingsControllerArguments
         switch self {
+        case .wsProxyHeader:
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: "BUILT-IN WS-PROXY (NO VPN)", sectionId: self.section)
+        case let .wsProxyMaster(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Enable WS-Proxy (tg-ws-proxy)", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.toggleWsProxy(value)
+            })
+        case let .wsProxyStatus(status):
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Bridge Status / Restart", label: status, sectionId: self.section, style: .blocks, action: {
+                arguments.restartWsProxy()
+            })
+        case .wsProxyFooter:
+            return ItemListTextItem(presentationData: presentationData, text: .plain("Runs a native local MTProxy-to-WebSocket bridge on 127.0.0.1 tunneling MTProto through wss://kws*.web.telegram.org/apiws with automatic TCP fallback. Works without VPN."), sectionId: self.section)
+
+        case .appearanceHeader:
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: "XTZGRAM APPEARANCE", sectionId: self.section)
+        case .applyBerryPlum:
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Apply Berry Plum Theme", kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+                arguments.applyBerryPlum()
+            })
+        case .resetTheme:
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Reset to Default Night Theme", kind: .neutral, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+                arguments.resetTheme()
+            })
+        case let .hidePhone(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Hide Phone Number", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.toggleHidePhone(value)
+            })
+        case let .showUserIds(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Show User & Chat IDs", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.toggleShowUserIds(value)
+            })
+        case .appearanceFooter:
+            return ItemListTextItem(presentationData: presentationData, text: .plain("Applies XTZGram Berry Plum (#1E1418 / #D4607A) dark accent theme and profile privacy tweaks."), sectionId: self.section)
+
         case .ghostHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: "GHOST MODE", sectionId: self.section)
         case let .ghostMaster(value):
@@ -184,7 +266,7 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
             return ItemListTextItem(presentationData: presentationData, text: .plain("Deleted and edited message snapshots are stored locally on this device only, isolated per account."), sectionId: self.section)
 
         case .aboutFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain("XTZGram for iOS 13.5-xtz.1 — Built from official Telegram-iOS."), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain("XTZGram for iOS 13.5-xtz.2 by Fruzz • gram.xtzhub.tech\nBuilt cleanly from official Telegram-iOS."), sectionId: self.section)
         }
     }
 }
@@ -192,6 +274,18 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
 private func xtzSettingsEntries(archiveCount: Int) -> [XtzSettingsEntry] {
     let ghost = XtzConfig.ghostModeEnabled
     var entries: [XtzSettingsEntry] = []
+
+    entries.append(.wsProxyHeader)
+    entries.append(.wsProxyMaster(XtzConfig.wsProxyEnabled))
+    entries.append(.wsProxyStatus(XtzWsProxy.shared.statusText()))
+    entries.append(.wsProxyFooter)
+
+    entries.append(.appearanceHeader)
+    entries.append(.applyBerryPlum)
+    entries.append(.resetTheme)
+    entries.append(.hidePhone(XtzConfig.hidePhoneNumber))
+    entries.append(.showUserIds(XtzConfig.showUserIds))
+    entries.append(.appearanceFooter)
 
     entries.append(.ghostHeader)
     entries.append(.ghostMaster(ghost))
@@ -219,9 +313,69 @@ private func xtzSettingsEntries(archiveCount: Int) -> [XtzSettingsEntry] {
 
 public func xtzSettingsController(context: AccountContext) -> ViewController {
     var pushControllerImpl: ((ViewController) -> Void)?
-    var presentControllerImpl: ((ViewController) -> Void)?
+    var presentControllerImpl: ((ViewController, PresentationContextType) -> Void)?
+
+    let showToast: (String) -> Void = { text in
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let undo = UndoOverlayController(
+            presentationData: presentationData,
+            content: .info(title: nil, text: text, timeout: nil, customUndoText: nil),
+            elevatedLayout: false,
+            action: { _ in return false }
+        )
+        presentControllerImpl?(undo, .current)
+    }
 
     let arguments = XtzSettingsControllerArguments(
+        toggleWsProxy: { value in
+            XtzConfig.wsProxyEnabled = value
+            XtzWsProxy.shared.syncWithConfig(accountManager: context.sharedContext.accountManager)
+            showToast(value ? "WS-Proxy enabled" : "WS-Proxy stopped")
+        },
+        restartWsProxy: {
+            if XtzConfig.wsProxyEnabled {
+                XtzWsProxy.shared.restart(accountManager: context.sharedContext.accountManager)
+                showToast("WS-Proxy restarted")
+            } else {
+                XtzConfig.wsProxyEnabled = true
+                XtzWsProxy.shared.syncWithConfig(accountManager: context.sharedContext.accountManager)
+                showToast("WS-Proxy enabled")
+            }
+        },
+        applyBerryPlum: {
+            let themeRef: PresentationThemeReference = .builtin(.nightAccent)
+            let accent = PresentationThemeAccentColor(
+                index: 777,
+                baseColor: .custom,
+                accentColor: 0xD4607A,
+                bubbleColors: [0x6E273F, 0x8C3352],
+                wallpaper: .color(0x1E1418)
+            )
+            let _ = updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
+                var accents = current.themeSpecificAccentColors
+                accents[themeRef.index] = accent
+                var wallpapers = current.themeSpecificChatWallpapers
+                wallpapers[themeRef.index] = .color(0x1E1418)
+                return current
+                    .withUpdatedTheme(themeRef)
+                    .withUpdatedThemeSpecificAccentColors(accents)
+                    .withUpdatedThemeSpecificChatWallpapers(wallpapers)
+            }).start()
+            showToast("Berry Plum theme applied")
+        },
+        resetTheme: {
+            let themeRef: PresentationThemeReference = .builtin(.night)
+            let _ = updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
+                return current.withUpdatedTheme(themeRef)
+            }).start()
+            showToast("Default Night theme restored")
+        },
+        toggleHidePhone: { value in
+            XtzConfig.hidePhoneNumber = value
+        },
+        toggleShowUserIds: { value in
+            XtzConfig.showUserIds = value
+        },
         toggleGhostMode: { value in
             XtzConfig.ghostModeEnabled = value
         },
@@ -266,7 +420,7 @@ public func xtzSettingsController(context: AccountContext) -> ViewController {
                     })
                 ]
             )
-            presentControllerImpl?(alert)
+            presentControllerImpl?(alert, .window(.root))
         }
     )
 
@@ -299,8 +453,8 @@ public func xtzSettingsController(context: AccountContext) -> ViewController {
     pushControllerImpl = { [weak controller] target in
         controller?.push(target)
     }
-    presentControllerImpl = { [weak controller] target in
-        controller?.present(target, in: .window(.root))
+    presentControllerImpl = { [weak controller] target, presentationContext in
+        controller?.present(target, in: presentationContext)
     }
     return controller
 }

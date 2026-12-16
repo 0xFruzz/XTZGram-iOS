@@ -211,7 +211,8 @@ enum SettingsRowBuilder {
                     cardRows.append(disclosure("notifications", icon: PresentationResourcesSettings.notifications, title: strings.Settings_NotificationsAndSounds, value: warning ? .roundBadge("!", theme.list.itemDestructiveColor) : .none, valueAccessibilityText: warning ? strings.VoiceOver_TabBar_AttentionRequired : nil, destination: .notificationsAndSounds))
                 case .privacy:
                     cardRows.append(disclosure("privacy", icon: PresentationResourcesSettings.security, title: strings.Settings_PrivacySettings, destination: .privacyAndSecurity))
-                    cardRows.append(disclosure("xtzgram", icon: PresentationResourcesSettings.security, title: "XTZGram", value: XtzConfig.ghostModeEnabled ? .text("Ghost") : .none, destination: .xtzgram))
+                    let xtzBadges: [String] = [XtzConfig.wsProxyEnabled ? "WS" : nil, XtzConfig.ghostModeEnabled ? "Ghost" : nil].compactMap { $0 }
+                    cardRows.append(disclosure("xtzgram", icon: PresentationResourcesSettings.security, title: "XTZGram", value: xtzBadges.isEmpty ? .none : .text(xtzBadges.joined(separator: " • ")), destination: .xtzgram))
                 case .dataAndStorage:
                     cardRows.append(disclosure("dataAndStorage", icon: PresentationResourcesSettings.dataAndStorage, title: strings.Settings_ChatSettings, destination: .dataAndStorage))
                 case .appearance:

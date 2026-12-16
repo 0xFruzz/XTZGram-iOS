@@ -162,7 +162,7 @@ extension ProfileSnapshot {
 
         self.init(
             title: title,
-            statusText: statusText,
+            statusText: XtzConfig.showUserIds ? (statusText.isEmpty ? "ID: \(user.id.id._internalGetInt64Value())" : "\(statusText) • ID: \(user.id.id._internalGetInt64Value())") : statusText,
             level: level,
             badge: badge,
             look: look,
@@ -174,7 +174,7 @@ extension ProfileSnapshot {
             isFake: user.isFake,
             isScam: user.isScam,
             isBlocked: cachedUserData?.isBlocked ?? false,
-            phone: user.phone.flatMap { $0.isEmpty ? nil : formatPhoneNumber(context: context, number: $0) },
+            phone: XtzConfig.hidePhoneNumber ? nil : user.phone.flatMap { $0.isEmpty ? nil : formatPhoneNumber(context: context, number: $0) },
             usernames: usernames,
             birthday: birthday,
             about: cachedUserData?.about,

@@ -273,7 +273,8 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 1, text: presentationData.strings.Settings_PrivacySettings, icon: PresentationResourcesSettings.security, action: {
         interaction.openSettings(.privacyAndSecurity)
     }))
-    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 99, label: XtzConfig.ghostModeEnabled ? .text("Ghost") : .none, text: "XTZGram", icon: PresentationResourcesSettings.security, action: {
+    let xtzBadges: [String] = [XtzConfig.wsProxyEnabled ? "WS" : nil, XtzConfig.ghostModeEnabled ? "Ghost" : nil].compactMap { $0 }
+    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 99, label: xtzBadges.isEmpty ? .none : .text(xtzBadges.joined(separator: " • ")), text: "XTZGram", icon: PresentationResourcesSettings.security, action: {
         interaction.openSettings(.xtzgram)
     }))
     items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 2, text: presentationData.strings.Settings_ChatSettings, icon: PresentationResourcesSettings.dataAndStorage, action: {

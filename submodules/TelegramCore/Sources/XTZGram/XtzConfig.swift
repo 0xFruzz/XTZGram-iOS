@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import SwiftSignalKit
 
 public final class XtzConfig {
@@ -17,6 +18,11 @@ public final class XtzConfig {
         static let keepViewOnceMedia = "xtzgram.keep_view_once_media"
         static let archiveDeletedMessages = "xtzgram.archive_deleted_messages"
         static let archiveEditedMessages = "xtzgram.archive_edited_messages"
+        static let hidePhoneNumber = "xtzgram.hide_phone_number"
+        static let showUserIds = "xtzgram.show_user_ids"
+        static let wsProxyEnabled = "xtzgram.ws_proxy_enabled"
+        static let wsProxyPort = "xtzgram.ws_proxy_port"
+        static let wsProxySecret = "xtzgram.ws_proxy_secret"
     }
 
     private static func bool(forKey key: String, defaultValue: Bool) -> Bool {
@@ -31,7 +37,7 @@ public final class XtzConfig {
         notifyChanged()
     }
 
-    private static func notifyChanged() {
+    public static func notifyChanged() {
         lock.lock()
         revisionValue &+= 1
         let next = revisionValue
@@ -88,6 +94,44 @@ public final class XtzConfig {
         set { setBool(newValue, forKey: Keys.archiveEditedMessages) }
     }
 
+    public static var hidePhoneNumber: Bool {
+        get { return bool(forKey: Keys.hidePhoneNumber, defaultValue: false) }
+        set { setBool(newValue, forKey: Keys.hidePhoneNumber) }
+    }
+
+    public static var showUserIds: Bool {
+        get { return bool(forKey: Keys.showUserIds, defaultValue: true) }
+        set { setBool(newValue, forKey: Keys.showUserIds) }
+    }
+
+    public static var wsProxyEnabled: Bool {
+        get { return bool(forKey: Keys.wsProxyEnabled, defaultValue: false) }
+        set { setBool(newValue, forKey: Keys.wsProxyEnabled) }
+    }
+
+    public static var wsProxyPort: Int32 {
+        get {
+            let val = defaults.integer(forKey: Keys.wsProxyPort)
+            return (val >= 1024 && val <= 65000) ? Int32(val) : 1443
+        }
+        set {
+            defaults.set(Int(newValue), forKey: Keys.wsProxyPort)
+            notifyChanged()
+        }
+    }
+
+    public static func getOrCreateWsProxySecret() -> Data {
+        if let existing = defaults.string(forKey: Keys.wsProxySecret), existing.count == 32, let data = xtzDataFromHex(existing), data.count == 16 {
+            return data
+        }
+        var bytes = [UInt8](repeating: 0, count: 16)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        let data = Data(bytes)
+        let hex = bytes.map { String(format: "%02x", $0) }.joined()
+        defaults.set(hex, forKey: Keys.wsProxySecret)
+        return data
+    }
+
     public static var shouldSuppressOnline: Bool {
         return ghostModeEnabled && suppressOnline
     }
@@ -103,4 +147,21 @@ public final class XtzConfig {
     public static var shouldSuppressStoryViews: Bool {
         return ghostModeEnabled && suppressStoryViews
     }
+}
+
+private func xtzDataFromHex(_ hex: String) -> Data? {
+    let chars = Array(hex)
+    guard chars.count % 2 == 0 else {
+        return nil
+    }
+    var out = Data(capacity: chars.count / 2)
+    var i = 0
+    while i < chars.count {
+        guard let byte = UInt8(String(chars[i ..< i + 2]), radix: 16) else {
+            return nil
+        }
+        out.append(byte)
+        i += 2
+    }
+    return out
 }

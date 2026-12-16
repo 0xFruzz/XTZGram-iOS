@@ -421,6 +421,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         })
                 
         if applicationBindings.isMainApp {
+            XtzWsProxy.shared.syncWithConfig(accountManager: accountManager)
             self.locationManager = DeviceLocationManager(queue: Queue.mainQueue())
             self.contactDataManager = DeviceContactDataManagerImpl(accountManager: accountManager)
         } else {

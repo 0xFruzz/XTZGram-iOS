@@ -170,11 +170,14 @@ final class SettingsScreenComponent: Component {
                 return ""
             }
             var parts: [String] = []
-            if let phone = user.phone, !phone.isEmpty {
+            if let phone = user.phone, !phone.isEmpty, !XtzConfig.hidePhoneNumber {
                 parts.append(formatPhoneNumber(context: context, number: phone))
             }
             if let username = user.addressName, !username.isEmpty {
                 parts.append("@\(username)")
+            }
+            if XtzConfig.showUserIds {
+                parts.append("ID: \(user.id.id._internalGetInt64Value())")
             }
             return parts.joined(separator: " • ")
         }
