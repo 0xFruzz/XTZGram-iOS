@@ -81,7 +81,7 @@ public final class XtzWsProxy {
         }
     }
 
-    private func startLocked(accountManager: AccountManager<TelegramAccountManagerTypes>) {
+    private func startLocked(accountManager: AccountManager<TelegramAccountManagerTypes>, forceAnyPort: Bool = false) {
         if self.listener != nil && self.isRunning {
             let port = self.boundPort
             if port > 0 {
@@ -92,13 +92,14 @@ public final class XtzWsProxy {
 
         let secret = XtzConfig.getOrCreateWsProxySecret()
         self.activeSecret = secret
-        let preferredPort = UInt16(clamping: max(1024, min(65000, Int(XtzConfig.wsProxyPort))))
+        let preferredPort: UInt16 = forceAnyPort ? 0 : UInt16(clamping: max(1024, min(65000, Int(XtzConfig.wsProxyPort))))
 
         let tcpOptions = NWProtocolTCP.Options()
         tcpOptions.noDelay = true
         let params = NWParameters(tls: nil, tcp: tcpOptions)
         params.allowLocalEndpointReuse = true
-        params.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: NWEndpoint.Port(rawValue: preferredPort) ?? .any)
+        let endpointPort: NWEndpoint.Port = (preferredPort > 0 ? NWEndpoint.Port(rawValue: preferredPort) : nil) ?? .any
+        params.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: endpointPort)
 
         var createdListener: NWListener?
         if let candidate = try? NWListener(using: params) {
@@ -129,7 +130,20 @@ public final class XtzWsProxy {
                 XtzConfig.wsProxyPort = Int32(actualPort)
                 self.applyTelegramProxy(accountManager: accountManager, port: Int32(actualPort), secret: secret)
                 XtzConfig.notifyChanged()
-            case .failed, .cancelled:
+            case .failed:
+                self.stateLock.lock()
+                self._isRunning = false
+                self._boundPort = 0
+                self.stateLock.unlock()
+                if self.listener === listener {
+                    self.listener = nil
+                    if preferredPort != 0 && XtzConfig.wsProxyEnabled {
+                        self.startLocked(accountManager: accountManager, forceAnyPort: true)
+                        return
+                    }
+                }
+                XtzConfig.notifyChanged()
+            case .cancelled:
                 self.stateLock.lock()
                 self._isRunning = false
                 self._boundPort = 0
@@ -339,8 +353,8 @@ private final class XtzAesCtrStream {
 
 private final class XtzMsgSplitter {
     private let proto: UInt32
-    private var cipherBuf = Data()
-    private var plainBuf = Data()
+    private var cipherBuf: [UInt8] = []
+    private var plainBuf: [UInt8] = []
     private var disabled = false
 
     init(proto: UInt32) {
@@ -354,28 +368,28 @@ private final class XtzMsgSplitter {
         if self.disabled {
             return [cipher]
         }
-        self.cipherBuf.append(cipher)
-        self.plainBuf.append(plain)
+        self.cipherBuf.append(contentsOf: cipher)
+        self.plainBuf.append(contentsOf: plain)
 
         var result: [Data] = []
         var offset = 0
-        let total = self.cipherBuf.count
+        let total = min(self.cipherBuf.count, self.plainBuf.count)
         while offset < total {
             guard let pktLen = self.nextPacketLen(offset: offset, avail: total - offset) else {
                 break
             }
             if pktLen <= 0 {
-                result.append(self.cipherBuf.subdata(in: offset ..< total))
+                result.append(Data(self.cipherBuf[offset ..< total]))
                 offset = total
                 self.disabled = true
                 break
             }
-            result.append(self.cipherBuf.subdata(in: offset ..< (offset + pktLen)))
+            result.append(Data(self.cipherBuf[offset ..< (offset + pktLen)]))
             offset += pktLen
         }
         if offset > 0 {
-            self.cipherBuf.removeFirst(offset)
-            self.plainBuf.removeFirst(offset)
+            self.cipherBuf.removeFirst(min(offset, self.cipherBuf.count))
+            self.plainBuf.removeFirst(min(offset, self.plainBuf.count))
         }
         return result
     }
@@ -441,9 +455,9 @@ private final class XtzWsSession {
     private var splitter: XtzMsgSplitter?
     private var relayInit = Data()
 
-    private var wsReceiveBuffer = Data()
-    private var wsFragmentBuffer = Data()
-    private var wsHandshakeBuffer = Data()
+    private var wsReceiveBuffer: [UInt8] = []
+    private var wsFragmentBuffer: [UInt8] = []
+    private var wsHandshakeBuffer: [UInt8] = []
     private var wsCandidates: [XtzWsCandidate] = []
     private var fallbackIp: String?
 
@@ -504,10 +518,16 @@ private final class XtzWsSession {
         }
     }
 
-    private func handleClientHandshake(_ handshake: Data) {
-        let prekeyAndIv = handshake.subdata(in: 8 ..< 56)
-        let prekey = prekeyAndIv.subdata(in: 0 ..< 32)
-        let iv = prekeyAndIv.subdata(in: 32 ..< 48)
+    private func handleClientHandshake(_ rawHandshake: Data) {
+        let handshakeBytes = Array(rawHandshake)
+        guard handshakeBytes.count == 64 else {
+            self.close()
+            return
+        }
+        let handshake = Data(handshakeBytes)
+        let prekeyAndIv = Data(handshakeBytes[8 ..< 56])
+        let prekey = Data(handshakeBytes[8 ..< 40])
+        let iv = Data(handshakeBytes[40 ..< 56])
 
         var keyInput = Data()
         keyInput.append(prekey)
@@ -633,7 +653,7 @@ private final class XtzWsSession {
         let params = NWParameters(tls: tlsOptions, tcp: tcpOptions)
         let conn = NWConnection(host: NWEndpoint.Host(candidate.connectHost), port: 443, using: params)
         self.upstreamConnection = conn
-        self.wsHandshakeBuffer = Data()
+        self.wsHandshakeBuffer = []
 
         conn.stateUpdateHandler = { [weak self, weak conn] state in
             guard let self = self, let conn = conn, !self.isClosed else { return }
@@ -693,12 +713,13 @@ private final class XtzWsSession {
                 return
             }
             if let chunk = data {
-                self.wsHandshakeBuffer.append(chunk)
+                self.wsHandshakeBuffer.append(contentsOf: chunk)
             }
+            let handshakeData = Data(self.wsHandshakeBuffer)
             let delimiter = Data([0x0D, 0x0A, 0x0D, 0x0A])
-            if let range = self.wsHandshakeBuffer.range(of: delimiter) {
-                let headerData = self.wsHandshakeBuffer.subdata(in: 0 ..< range.lowerBound)
-                let leftover = self.wsHandshakeBuffer.subdata(in: range.upperBound ..< self.wsHandshakeBuffer.count)
+            if let range = handshakeData.range(of: delimiter) {
+                let headerData = handshakeData.subdata(in: 0 ..< range.lowerBound)
+                let leftover = Array(self.wsHandshakeBuffer[range.upperBound ..< self.wsHandshakeBuffer.count])
                 let headerText = String(data: headerData, encoding: .utf8) ?? ""
                 let firstLine = headerText.components(separatedBy: "\r\n").first ?? ""
                 if firstLine.contains(" 101") {
@@ -762,7 +783,7 @@ private final class XtzWsSession {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self, weak connection] data, _, isComplete, error in
             guard let self = self, let connection = connection, !self.isClosed else { return }
             if let chunk = data, !chunk.isEmpty {
-                self.wsReceiveBuffer.append(chunk)
+                self.wsReceiveBuffer.append(contentsOf: chunk)
                 self.processWsBuffer(connection: connection)
             }
             if error != nil || isComplete {
@@ -814,14 +835,11 @@ private final class XtzWsSession {
                 return
             }
 
-            var payload = self.wsReceiveBuffer.subdata(in: headerLen ..< totalLen)
+            var payloadBytes = Array(self.wsReceiveBuffer[headerLen ..< totalLen])
             if masked {
-                let mask = self.wsReceiveBuffer.subdata(in: maskOffset ..< (maskOffset + 4))
-                payload.withUnsafeMutableBytes { ptr in
-                    guard let base = ptr.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
-                    for i in 0 ..< payloadLen {
-                        base[i] ^= mask[i & 3]
-                    }
+                let mask = Array(self.wsReceiveBuffer[maskOffset ..< (maskOffset + 4)])
+                for i in 0 ..< payloadLen {
+                    payloadBytes[i] ^= mask[i & 3]
                 }
             }
             self.wsReceiveBuffer.removeFirst(totalLen)
@@ -830,16 +848,16 @@ private final class XtzWsSession {
                 self.close()
                 return
             } else if opcode == 0x9 {
-                let pong = Self.buildWsFrame(opcode: 0xA, payload: payload)
+                let pong = Self.buildWsFrame(opcode: 0xA, payload: Data(payloadBytes))
                 connection.send(content: pong, completion: .contentProcessed({ _ in }))
             } else if opcode == 0xA {
                 continue
             } else if opcode == 0x0 || opcode == 0x1 || opcode == 0x2 {
-                let messageData: Data
+                let messageBytes: [UInt8]
                 if fin && self.wsFragmentBuffer.isEmpty {
-                    messageData = payload
+                    messageBytes = payloadBytes
                 } else {
-                    self.wsFragmentBuffer.append(payload)
+                    self.wsFragmentBuffer.append(contentsOf: payloadBytes)
                     if self.wsFragmentBuffer.count > 16 * 1024 * 1024 {
                         self.close()
                         return
@@ -847,11 +865,11 @@ private final class XtzWsSession {
                     if !fin {
                         continue
                     }
-                    messageData = self.wsFragmentBuffer
-                    self.wsFragmentBuffer = Data()
+                    messageBytes = self.wsFragmentBuffer
+                    self.wsFragmentBuffer = []
                 }
-                if !messageData.isEmpty, let tDec = self.tgDec, let cEnc = self.cltEnc {
-                    let plain = tDec.process(messageData)
+                if !messageBytes.isEmpty, let tDec = self.tgDec, let cEnc = self.cltEnc {
+                    let plain = tDec.process(Data(messageBytes))
                     let enc = cEnc.process(plain)
                     if !enc.isEmpty {
                         self.clientConnection.send(content: enc, completion: .contentProcessed({ [weak self] sendErr in
