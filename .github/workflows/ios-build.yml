@@ -38,14 +38,15 @@ jobs:
           brew install cmake yasm ninja || true
           python3 --version
 
-      - name: Cache Bazel repository & disk cache
-        uses: actions/cache@v4
+      - name: Restore Bazel disk cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/telegram-bazel-cache
             ~/Library/Caches/bazel-repo-cache
-          key: macos-bazel-${{ hashFiles('versions.json', 'MODULE.bazel', 'WORKSPACE') }}
+          key: macos-bazel-${{ hashFiles('versions.json', 'MODULE.bazel', 'WORKSPACE') }}-${{ github.run_id }}
           restore-keys: |
+            macos-bazel-${{ hashFiles('versions.json', 'MODULE.bazel', 'WORKSPACE') }}-
             macos-bazel-
 
       - name: Prepare XTZGram iOS configuration
@@ -99,6 +100,16 @@ jobs:
             --buildNumber="10001" \
             --configuration="release_arm64" \
             --outputBuildArtifactsPath="$PWD/artifacts"
+
+      - name: Save Bazel disk cache
+        if: always()
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/telegram-bazel-cache
+            ~/Library/Caches/bazel-repo-cache
+          key: macos-bazel-${{ hashFiles('versions.json', 'MODULE.bazel', 'WORKSPACE') }}-${{ github.run_id }}
 
       - name: Package IPA & SHA-256
         env:
