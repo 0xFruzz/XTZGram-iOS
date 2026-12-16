@@ -1,0 +1,106 @@
+import Foundation
+import SwiftSignalKit
+
+public final class XtzConfig {
+    private static let defaults = UserDefaults.standard
+    private static let revisionPromise = ValuePromise<Int>(0, ignoreRepeated: false)
+    private static let lock = NSLock()
+    private static var revisionValue: Int = 0
+
+    private enum Keys {
+        static let ghostModeEnabled = "xtzgram.ghost_mode_enabled"
+        static let suppressOnline = "xtzgram.suppress_online"
+        static let suppressTyping = "xtzgram.suppress_typing"
+        static let suppressReadReceipts = "xtzgram.suppress_read_receipts"
+        static let suppressStoryViews = "xtzgram.suppress_story_views"
+        static let allowProtectedCopy = "xtzgram.allow_protected_copy"
+        static let keepViewOnceMedia = "xtzgram.keep_view_once_media"
+        static let archiveDeletedMessages = "xtzgram.archive_deleted_messages"
+        static let archiveEditedMessages = "xtzgram.archive_edited_messages"
+    }
+
+    private static func bool(forKey key: String, defaultValue: Bool) -> Bool {
+        if defaults.object(forKey: key) == nil {
+            return defaultValue
+        }
+        return defaults.bool(forKey: key)
+    }
+
+    private static func setBool(_ value: Bool, forKey key: String) {
+        defaults.set(value, forKey: key)
+        notifyChanged()
+    }
+
+    private static func notifyChanged() {
+        lock.lock()
+        revisionValue &+= 1
+        let next = revisionValue
+        lock.unlock()
+        revisionPromise.set(next)
+    }
+
+    public static var changesSignal: Signal<Int, NoError> {
+        return revisionPromise.get()
+    }
+
+    public static var ghostModeEnabled: Bool {
+        get { return bool(forKey: Keys.ghostModeEnabled, defaultValue: false) }
+        set { setBool(newValue, forKey: Keys.ghostModeEnabled) }
+    }
+
+    public static var suppressOnline: Bool {
+        get { return bool(forKey: Keys.suppressOnline, defaultValue: true) }
+        set { setBool(newValue, forKey: Keys.suppressOnline) }
+    }
+
+    public static var suppressTyping: Bool {
+        get { return bool(forKey: Keys.suppressTyping, defaultValue: true) }
+        set { setBool(newValue, forKey: Keys.suppressTyping) }
+    }
+
+    public static var suppressReadReceipts: Bool {
+        get { return bool(forKey: Keys.suppressReadReceipts, defaultValue: true) }
+        set { setBool(newValue, forKey: Keys.suppressReadReceipts) }
+    }
+
+    public static var suppressStoryViews: Bool {
+        get { return bool(forKey: Keys.suppressStoryViews, defaultValue: true) }
+        set { setBool(newValue, forKey: Keys.suppressStoryViews) }
+    }
+
+    public static var allowProtectedCopy: Bool {
+        get { return bool(forKey: Keys.allowProtectedCopy, defaultValue: true) }
+        set { setBool(newValue, forKey: Keys.allowProtectedCopy) }
+    }
+
+    public static var keepViewOnceMedia: Bool {
+        get { return bool(forKey: Keys.keepViewOnceMedia, defaultValue: true) }
+        set { setBool(newValue, forKey: Keys.keepViewOnceMedia) }
+    }
+
+    public static var archiveDeletedMessages: Bool {
+        get { return bool(forKey: Keys.archiveDeletedMessages, defaultValue: true) }
+        set { setBool(newValue, forKey: Keys.archiveDeletedMessages) }
+    }
+
+    public static var archiveEditedMessages: Bool {
+        get { return bool(forKey: Keys.archiveEditedMessages, defaultValue: true) }
+        set { setBool(newValue, forKey: Keys.archiveEditedMessages) }
+    }
+
+    public static var shouldSuppressOnline: Bool {
+        return ghostModeEnabled && suppressOnline
+    }
+
+    public static var shouldSuppressTyping: Bool {
+        return ghostModeEnabled && suppressTyping
+    }
+
+    public static var shouldSuppressReadReceipts: Bool {
+        return ghostModeEnabled && suppressReadReceipts
+    }
+
+    public static var shouldSuppressStoryViews: Bool {
+        return ghostModeEnabled && suppressStoryViews
+    }
+}

@@ -61,6 +61,7 @@ enum SettingsDestination {
     case stars
     case ton
     case wallet
+    case xtzgram
 }
 
 /// Today's Settings destinations (`PeerInfoScreenSettingsActions.swift`'s `openSettings(section:)`, ported to the Settings
@@ -128,6 +129,8 @@ extension SettingsScreen {
             self.activateEdit()
         case .proxy:
             self.push(proxySettingsController(context: context))
+        case .xtzgram:
+            self.trimPush(xtzSettingsController(context: context))
         case .profile:
             guard let peer = self.currentData?.peer else {
                 return
