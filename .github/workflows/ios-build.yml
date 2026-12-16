@@ -73,9 +73,18 @@ jobs:
           }
           EOF
 
-      - name: Import fake codesigning certificates
+      - name: Import fake codesigning certificates & refresh expired profiles
         run: |
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          IDENTITY="Apple Distribution: Telegram FZ-LLC (C67CF9S4VU)"
+          for f in build-system/fake-codesigning/profiles/*.mobileprovision; do
+            echo "Refreshing ExpirationDate for $f"
+            security cms -D -i "$f" -o /tmp/profile.plist
+            plutil -replace ExpirationDate -date 2030-10-28T00:00:00Z /tmp/profile.plist
+            plutil -remove DER-Encoded-Profile /tmp/profile.plist 2>/dev/null || true
+            security cms -S -N "$IDENTITY" -i /tmp/profile.plist -o "$f"
+          done
+          rm -f /tmp/profile.plist
 
       - name: Build IPA (release_arm64)
         run: |
