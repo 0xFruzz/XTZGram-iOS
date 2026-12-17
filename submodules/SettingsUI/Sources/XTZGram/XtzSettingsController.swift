@@ -351,7 +351,7 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
             return ItemListTextItem(presentationData: presentationData, text: .plain("Deleted and edited message snapshots are stored locally on this device only, isolated per account."), sectionId: self.section)
 
         case .aboutFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain("XTZGram for iOS 13.5-xtz.6 by Fruzz • gram.xtzhub.tech\nBuilt cleanly from official Telegram-iOS."), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain("XTZGram for iOS 13.5-xtz.7 by Fruzz • gram.xtzhub.tech\nBuilt cleanly from official Telegram-iOS."), sectionId: self.section)
         }
     }
 }

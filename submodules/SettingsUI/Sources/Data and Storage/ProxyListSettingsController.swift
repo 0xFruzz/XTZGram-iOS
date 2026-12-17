@@ -13,6 +13,7 @@ import UrlEscaping
 import AlertUI
 
 private final class ProxySettingsControllerArguments {
+    let toggleWsProxy: (Bool) -> Void
     let toggleEnabled: (Bool) -> Void
     let addNewServer: () -> Void
     let activateServer: (ProxyServerSettings) -> Void
@@ -22,7 +23,8 @@ private final class ProxySettingsControllerArguments {
     let toggleUseForCalls: (Bool) -> Void
     let shareProxyList: () -> Void
     
-    init(toggleEnabled: @escaping (Bool) -> Void, addNewServer: @escaping () -> Void, activateServer: @escaping (ProxyServerSettings) -> Void, editServer: @escaping (ProxyServerSettings) -> Void, removeServer: @escaping (ProxyServerSettings) -> Void, setServerWithRevealedOptions: @escaping (ProxyServerSettings?, ProxyServerSettings?) -> Void, toggleUseForCalls: @escaping (Bool) -> Void, shareProxyList: @escaping () -> Void) {
+    init(toggleWsProxy: @escaping (Bool) -> Void, toggleEnabled: @escaping (Bool) -> Void, addNewServer: @escaping () -> Void, activateServer: @escaping (ProxyServerSettings) -> Void, editServer: @escaping (ProxyServerSettings) -> Void, removeServer: @escaping (ProxyServerSettings) -> Void, setServerWithRevealedOptions: @escaping (ProxyServerSettings?, ProxyServerSettings?) -> Void, toggleUseForCalls: @escaping (Bool) -> Void, shareProxyList: @escaping () -> Void) {
+        self.toggleWsProxy = toggleWsProxy
         self.toggleEnabled = toggleEnabled
         self.addNewServer = addNewServer
         self.activateServer = activateServer
@@ -35,6 +37,7 @@ private final class ProxySettingsControllerArguments {
 }
 
 private enum ProxySettingsControllerSection: Int32 {
+    case wsProxy
     case enabled
     case servers
     case share
@@ -74,6 +77,8 @@ public enum ProxySettingsEntryTag: ItemListItemTag, Equatable {
 }
 
 private enum ProxySettingsControllerEntry: ItemListNodeEntry {
+    case wsProxyToggle(PresentationTheme, String, Bool)
+    case wsProxyInfo(PresentationTheme, String)
     case enabled(PresentationTheme, String, Bool, Bool, Bool)
     case wsProxyNotice(PresentationTheme, String)
     case serversHeader(PresentationTheme, String)
@@ -85,6 +90,8 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
     
     var section: ItemListSectionId {
         switch self {
+            case .wsProxyToggle, .wsProxyInfo:
+                return ProxySettingsControllerSection.wsProxy.rawValue
             case .enabled, .wsProxyNotice:
                 return ProxySettingsControllerSection.enabled.rawValue
             case .serversHeader, .addServer, .server:
@@ -98,6 +105,10 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
     
     var stableId: ProxySettingsControllerEntryId {
         switch self {
+            case .wsProxyToggle:
+                return .index(-2)
+            case .wsProxyInfo:
+                return .index(-1)
             case .enabled:
                 return .index(0)
             case .wsProxyNotice:
@@ -119,6 +130,18 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
     
     static func ==(lhs: ProxySettingsControllerEntry, rhs: ProxySettingsControllerEntry) -> Bool {
         switch lhs {
+            case let .wsProxyToggle(lhsTheme, lhsText, lhsValue):
+                if case let .wsProxyToggle(rhsTheme, rhsText, rhsValue) = rhs, lhsTheme === rhsTheme, lhsText == rhsText, lhsValue == rhsValue {
+                    return true
+                } else {
+                    return false
+                }
+            case let .wsProxyInfo(lhsTheme, lhsText):
+                if case let .wsProxyInfo(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText {
+                    return true
+                } else {
+                    return false
+                }
             case let .enabled(lhsTheme, lhsText, lhsValue, lhsCreatesNew, lhsSwitchEnabled):
                 if case let .enabled(rhsTheme, rhsText, rhsValue, rhsCreatesNew, rhsSwitchEnabled) = rhs, lhsTheme === rhsTheme, lhsText == rhsText, lhsValue == rhsValue, lhsCreatesNew == rhsCreatesNew, lhsSwitchEnabled == rhsSwitchEnabled {
                     return true
@@ -172,37 +195,51 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
     
     static func <(lhs: ProxySettingsControllerEntry, rhs: ProxySettingsControllerEntry) -> Bool {
         switch lhs {
+            case .wsProxyToggle:
+                switch rhs {
+                    case .wsProxyToggle:
+                        return false
+                    default:
+                        return true
+                }
+            case .wsProxyInfo:
+                switch rhs {
+                    case .wsProxyToggle, .wsProxyInfo:
+                        return false
+                    default:
+                        return true
+                }
             case .enabled:
                 switch rhs {
-                    case .enabled:
+                    case .wsProxyToggle, .wsProxyInfo, .enabled:
                         return false
                     default:
                         return true
                 }
             case .wsProxyNotice:
                 switch rhs {
-                    case .enabled, .wsProxyNotice:
+                    case .wsProxyToggle, .wsProxyInfo, .enabled, .wsProxyNotice:
                         return false
                     default:
                         return true
                 }
             case .serversHeader:
                 switch rhs {
-                    case .enabled, .wsProxyNotice, .serversHeader:
+                    case .wsProxyToggle, .wsProxyInfo, .enabled, .wsProxyNotice, .serversHeader:
                         return false
                     default:
                         return true
                 }
             case .addServer:
                 switch rhs {
-                    case .enabled, .wsProxyNotice, .serversHeader, .addServer:
+                    case .wsProxyToggle, .wsProxyInfo, .enabled, .wsProxyNotice, .serversHeader, .addServer:
                         return false
                     default:
                         return true
                 }
             case let .server(lhsIndex, _, _, _, _, _, _, _):
                 switch rhs {
-                    case .enabled, .wsProxyNotice, .serversHeader, .addServer:
+                    case .wsProxyToggle, .wsProxyInfo, .enabled, .wsProxyNotice, .serversHeader, .addServer:
                         return false
                     case let .server(rhsIndex, _, _, _, _, _, _, _):
                         return lhsIndex < rhsIndex
@@ -211,14 +248,14 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
                 }
             case .shareProxyList:
                 switch rhs {
-                    case .enabled, .wsProxyNotice, .serversHeader, .addServer, .server, .shareProxyList:
+                    case .wsProxyToggle, .wsProxyInfo, .enabled, .wsProxyNotice, .serversHeader, .addServer, .server, .shareProxyList:
                         return false
                     default:
                         return true
             }
             case .useForCalls:
                 switch rhs {
-                    case .enabled, .wsProxyNotice, .serversHeader, .addServer, .server, .shareProxyList, .useForCalls:
+                    case .wsProxyToggle, .wsProxyInfo, .enabled, .wsProxyNotice, .serversHeader, .addServer, .server, .shareProxyList, .useForCalls:
                         return false
                     default:
                         return true
@@ -231,6 +268,12 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
         let arguments = arguments as! ProxySettingsControllerArguments
         switch self {
+            case let .wsProxyToggle(_, text, value):
+                return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: text, value: value, enableInteractiveChanges: true, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
+                    arguments.toggleWsProxy(value)
+                })
+            case let .wsProxyInfo(_, text):
+                return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
             case let .enabled(_, text, value, createsNew, switchEnabled):
                 return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: text, value: value, enableInteractiveChanges: !createsNew && switchEnabled, enabled: switchEnabled, sectionId: self.section, style: .blocks, updated: { value in
                     if createsNew {
@@ -275,15 +318,23 @@ private func proxySettingsControllerEntries(theme: PresentationTheme, strings: P
     var entries: [ProxySettingsControllerEntry] = []
 
     let wsProxyActive = XtzConfig.wsProxyEnabled
+    let isRu = strings.baseLanguageCode.hasPrefix("ru")
     let visibleServers = proxySettings.servers.filter { !XtzWsProxy.isInternalServer($0) }
     let visibleActiveServer: ProxyServerSettings? = proxySettings.activeServer.flatMap { XtzWsProxy.isInternalServer($0) ? nil : $0 }
     let effectiveEnabled = !wsProxyActive && proxySettings.enabled && visibleActiveServer != nil
 
+    entries.append(.wsProxyToggle(theme, isRu ? "Встроенный WS-Proxy (без VPN)" : "Built-in WS-Proxy (No VPN)", wsProxyActive))
+    let wsStatusLine = XtzWsProxy.shared.statusText()
+    let wsInfoText = isRu
+        ? "Встроенный мост XTZGram (tg-ws-proxy) для входа и работы без VPN. Статус: \(wsStatusLine)."
+        : "Built-in XTZGram bridge (tg-ws-proxy) for login and messaging without VPN. Status: \(wsStatusLine)."
+    entries.append(.wsProxyInfo(theme, wsInfoText))
+
     entries.append(.enabled(theme, strings.ChatSettings_ConnectionType_UseProxy, effectiveEnabled, visibleServers.isEmpty, !wsProxyActive))
     if wsProxyActive {
-        let notice = strings.baseLanguageCode.hasPrefix("ru")
-            ? "Встроенный WS-Proxy (XTZGram) сейчас активен. Отключите его в настройках XTZGram, чтобы включить MTProto или другой прокси."
-            : "Built-in WS-Proxy (XTZGram) is active. Disable it in XTZGram settings before enabling MTProto or another proxy."
+        let notice = isRu
+            ? "Встроенный WS-Proxy активен. Отключите его выше, чтобы включить сторонний MTProto или SOCKS5."
+            : "Built-in WS-Proxy is active. Disable it above before enabling a third-party MTProto or SOCKS5 proxy."
         entries.append(.wsProxyNotice(theme, notice))
     }
     entries.append(.serversHeader(theme, strings.SocksProxySetup_SavedProxies))
@@ -414,7 +465,10 @@ public func proxySettingsController(accountManager: AccountManager<TelegramAccou
         presentControllerImpl?(alert)
     }
 
-    let arguments = ProxySettingsControllerArguments(toggleEnabled: { value in
+    let arguments = ProxySettingsControllerArguments(toggleWsProxy: { value in
+        XtzConfig.wsProxyEnabled = value
+        XtzWsProxy.shared.syncWithConfig(accountManager: accountManager)
+    }, toggleEnabled: { value in
         if XtzConfig.wsProxyEnabled {
             showWsProxyConflictAlert()
             return

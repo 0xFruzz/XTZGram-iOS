@@ -209,7 +209,7 @@ public final class XtzConfig {
     }
 
     public static var wsProxyEnabled: Bool {
-        get { return bool(forKey: Keys.wsProxyEnabled, defaultValue: false) }
+        get { return bool(forKey: Keys.wsProxyEnabled, defaultValue: true) }
         set { setBool(newValue, forKey: Keys.wsProxyEnabled) }
     }
 
