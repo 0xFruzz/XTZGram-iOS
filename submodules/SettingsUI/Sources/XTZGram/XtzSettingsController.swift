@@ -16,8 +16,14 @@ private final class XtzSettingsControllerArguments {
     let restartWsProxy: () -> Void
     let applyBerryPlum: () -> Void
     let resetTheme: () -> Void
+    let toggleStreamerMode: (Bool) -> Void
     let toggleHidePhone: (Bool) -> Void
     let toggleShowUserIds: (Bool) -> Void
+    let toggleShowRegDate: (Bool) -> Void
+    let toggleTimeWithSeconds: (Bool) -> Void
+    let toggleDisableNumberRounding: (Bool) -> Void
+    let toggleHideStories: (Bool) -> Void
+    let toggleHideSponsored: (Bool) -> Void
     let toggleGhostMode: (Bool) -> Void
     let toggleSuppressOnline: (Bool) -> Void
     let toggleSuppressTyping: (Bool) -> Void
@@ -25,6 +31,8 @@ private final class XtzSettingsControllerArguments {
     let toggleSuppressStoryViews: (Bool) -> Void
     let toggleAllowProtectedCopy: (Bool) -> Void
     let toggleKeepViewOnce: (Bool) -> Void
+    let toggleShowMessageDetails: (Bool) -> Void
+    let toggleShowRepeatAction: (Bool) -> Void
     let toggleArchiveDeleted: (Bool) -> Void
     let toggleArchiveEdited: (Bool) -> Void
     let openArchive: () -> Void
@@ -35,8 +43,14 @@ private final class XtzSettingsControllerArguments {
         restartWsProxy: @escaping () -> Void,
         applyBerryPlum: @escaping () -> Void,
         resetTheme: @escaping () -> Void,
+        toggleStreamerMode: @escaping (Bool) -> Void,
         toggleHidePhone: @escaping (Bool) -> Void,
         toggleShowUserIds: @escaping (Bool) -> Void,
+        toggleShowRegDate: @escaping (Bool) -> Void,
+        toggleTimeWithSeconds: @escaping (Bool) -> Void,
+        toggleDisableNumberRounding: @escaping (Bool) -> Void,
+        toggleHideStories: @escaping (Bool) -> Void,
+        toggleHideSponsored: @escaping (Bool) -> Void,
         toggleGhostMode: @escaping (Bool) -> Void,
         toggleSuppressOnline: @escaping (Bool) -> Void,
         toggleSuppressTyping: @escaping (Bool) -> Void,
@@ -44,6 +58,8 @@ private final class XtzSettingsControllerArguments {
         toggleSuppressStoryViews: @escaping (Bool) -> Void,
         toggleAllowProtectedCopy: @escaping (Bool) -> Void,
         toggleKeepViewOnce: @escaping (Bool) -> Void,
+        toggleShowMessageDetails: @escaping (Bool) -> Void,
+        toggleShowRepeatAction: @escaping (Bool) -> Void,
         toggleArchiveDeleted: @escaping (Bool) -> Void,
         toggleArchiveEdited: @escaping (Bool) -> Void,
         openArchive: @escaping () -> Void,
@@ -53,8 +69,14 @@ private final class XtzSettingsControllerArguments {
         self.restartWsProxy = restartWsProxy
         self.applyBerryPlum = applyBerryPlum
         self.resetTheme = resetTheme
+        self.toggleStreamerMode = toggleStreamerMode
         self.toggleHidePhone = toggleHidePhone
         self.toggleShowUserIds = toggleShowUserIds
+        self.toggleShowRegDate = toggleShowRegDate
+        self.toggleTimeWithSeconds = toggleTimeWithSeconds
+        self.toggleDisableNumberRounding = toggleDisableNumberRounding
+        self.toggleHideStories = toggleHideStories
+        self.toggleHideSponsored = toggleHideSponsored
         self.toggleGhostMode = toggleGhostMode
         self.toggleSuppressOnline = toggleSuppressOnline
         self.toggleSuppressTyping = toggleSuppressTyping
@@ -62,6 +84,8 @@ private final class XtzSettingsControllerArguments {
         self.toggleSuppressStoryViews = toggleSuppressStoryViews
         self.toggleAllowProtectedCopy = toggleAllowProtectedCopy
         self.toggleKeepViewOnce = toggleKeepViewOnce
+        self.toggleShowMessageDetails = toggleShowMessageDetails
+        self.toggleShowRepeatAction = toggleShowRepeatAction
         self.toggleArchiveDeleted = toggleArchiveDeleted
         self.toggleArchiveEdited = toggleArchiveEdited
         self.openArchive = openArchive
@@ -72,6 +96,7 @@ private final class XtzSettingsControllerArguments {
 private enum XtzSettingsSection: Int32 {
     case wsProxy
     case appearance
+    case streamer
     case ghost
     case content
     case archive
@@ -87,9 +112,18 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
     case appearanceHeader
     case applyBerryPlum
     case resetTheme
+    case timeWithSeconds(Bool)
+    case disableNumberRounding(Bool)
+    case hideStories(Bool)
+    case hideSponsored(Bool)
+    case appearanceFooter
+
+    case streamerHeader
+    case streamerMode(Bool)
     case hidePhone(Bool)
     case showUserIds(Bool)
-    case appearanceFooter
+    case showRegDate(Bool)
+    case streamerFooter
 
     case ghostHeader
     case ghostMaster(Bool)
@@ -102,6 +136,8 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
     case contentHeader
     case allowProtectedCopy(Bool)
     case keepViewOnce(Bool)
+    case showMessageDetails(Bool)
+    case showRepeatAction(Bool)
     case contentFooter
 
     case archiveHeader
@@ -117,11 +153,13 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
         switch self {
         case .wsProxyHeader, .wsProxyMaster, .wsProxyStatus, .wsProxyFooter:
             return XtzSettingsSection.wsProxy.rawValue
-        case .appearanceHeader, .applyBerryPlum, .resetTheme, .hidePhone, .showUserIds, .appearanceFooter:
+        case .appearanceHeader, .applyBerryPlum, .resetTheme, .timeWithSeconds, .disableNumberRounding, .hideStories, .hideSponsored, .appearanceFooter:
             return XtzSettingsSection.appearance.rawValue
+        case .streamerHeader, .streamerMode, .hidePhone, .showUserIds, .showRegDate, .streamerFooter:
+            return XtzSettingsSection.streamer.rawValue
         case .ghostHeader, .ghostMaster, .suppressOnline, .suppressTyping, .suppressReadReceipts, .suppressStoryViews, .ghostFooter:
             return XtzSettingsSection.ghost.rawValue
-        case .contentHeader, .allowProtectedCopy, .keepViewOnce, .contentFooter:
+        case .contentHeader, .allowProtectedCopy, .keepViewOnce, .showMessageDetails, .showRepeatAction, .contentFooter:
             return XtzSettingsSection.content.rawValue
         case .archiveHeader, .archiveDeleted, .archiveEdited, .openArchive, .clearArchive, .archiveFooter:
             return XtzSettingsSection.archive.rawValue
@@ -139,27 +177,37 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
         case .appearanceHeader: return 10
         case .applyBerryPlum: return 11
         case .resetTheme: return 12
-        case .hidePhone: return 13
-        case .showUserIds: return 14
-        case .appearanceFooter: return 15
-        case .ghostHeader: return 20
-        case .ghostMaster: return 21
-        case .suppressOnline: return 22
-        case .suppressTyping: return 23
-        case .suppressReadReceipts: return 24
-        case .suppressStoryViews: return 25
-        case .ghostFooter: return 26
-        case .contentHeader: return 30
-        case .allowProtectedCopy: return 31
-        case .keepViewOnce: return 32
-        case .contentFooter: return 33
-        case .archiveHeader: return 40
-        case .archiveDeleted: return 41
-        case .archiveEdited: return 42
-        case .openArchive: return 43
-        case .clearArchive: return 44
-        case .archiveFooter: return 45
-        case .aboutFooter: return 50
+        case .timeWithSeconds: return 13
+        case .disableNumberRounding: return 14
+        case .hideStories: return 15
+        case .hideSponsored: return 16
+        case .appearanceFooter: return 17
+        case .streamerHeader: return 18
+        case .streamerMode: return 19
+        case .hidePhone: return 20
+        case .showUserIds: return 21
+        case .showRegDate: return 22
+        case .streamerFooter: return 23
+        case .ghostHeader: return 30
+        case .ghostMaster: return 31
+        case .suppressOnline: return 32
+        case .suppressTyping: return 33
+        case .suppressReadReceipts: return 34
+        case .suppressStoryViews: return 35
+        case .ghostFooter: return 36
+        case .contentHeader: return 40
+        case .allowProtectedCopy: return 41
+        case .keepViewOnce: return 42
+        case .showMessageDetails: return 43
+        case .showRepeatAction: return 44
+        case .contentFooter: return 45
+        case .archiveHeader: return 50
+        case .archiveDeleted: return 51
+        case .archiveEdited: return 52
+        case .openArchive: return 53
+        case .clearArchive: return 54
+        case .archiveFooter: return 55
+        case .aboutFooter: return 60
         }
     }
 
@@ -184,7 +232,7 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
             return ItemListTextItem(presentationData: presentationData, text: .plain("Runs a native local MTProxy-to-WebSocket bridge on 127.0.0.1 tunneling MTProto through wss://kws*.web.telegram.org/apiws with automatic TCP fallback. Works without VPN."), sectionId: self.section)
 
         case .appearanceHeader:
-            return ItemListSectionHeaderItem(presentationData: presentationData, text: "XTZGRAM APPEARANCE", sectionId: self.section)
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: "XTZGRAM APPEARANCE & CHAT", sectionId: self.section)
         case .applyBerryPlum:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Apply Berry Plum Theme", kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.applyBerryPlum()
@@ -192,6 +240,31 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
         case .resetTheme:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Reset to Default Night Theme", kind: .neutral, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.resetTheme()
+            })
+        case let .timeWithSeconds(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Show Seconds in Timestamps", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.toggleTimeWithSeconds(value)
+            })
+        case let .disableNumberRounding(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Disable Number Rounding (12 483)", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.toggleDisableNumberRounding(value)
+            })
+        case let .hideStories(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Hide Stories Bar", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.toggleHideStories(value)
+            })
+        case let .hideSponsored(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Hide Sponsored Ads", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.toggleHideSponsored(value)
+            })
+        case .appearanceFooter:
+            return ItemListTextItem(presentationData: presentationData, text: .plain("Applies XTZGram Berry Plum (#1E1418 / #D4607A) dark theme with wallpaper and chat display tweaks."), sectionId: self.section)
+
+        case .streamerHeader:
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: "STREAMER MODE & PRIVACY", sectionId: self.section)
+        case let .streamerMode(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Streamer Mode", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.toggleStreamerMode(value)
             })
         case let .hidePhone(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Hide Phone Number", value: value, sectionId: self.section, style: .blocks, updated: { value in
@@ -201,8 +274,12 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Show User & Chat IDs", value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.toggleShowUserIds(value)
             })
-        case .appearanceFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain("Applies XTZGram Berry Plum (#1E1418 / #D4607A) dark accent theme and profile privacy tweaks."), sectionId: self.section)
+        case let .showRegDate(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Show Estimated Registration Date", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.toggleShowRegDate(value)
+            })
+        case .streamerFooter:
+            return ItemListTextItem(presentationData: presentationData, text: .plain("Streamer Mode hides your phone number everywhere, masks usernames and IDs, and silences in-app notification banners while screen-sharing."), sectionId: self.section)
 
         case .ghostHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: "GHOST MODE", sectionId: self.section)
@@ -239,8 +316,16 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Keep View-Once & Secret Media", value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.toggleKeepViewOnce(value)
             })
+        case let .showMessageDetails(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Message Details in Context Menu", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.toggleShowMessageDetails(value)
+            })
+        case let .showRepeatAction(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Repeat Message in Context Menu", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.toggleShowRepeatAction(value)
+            })
         case .contentFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain("Allows copying/saving content in copy-protected chats locally and prevents view-once media from burning after opening."), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain("Allows copying/saving in copy-protected chats, preserves view-once media, and adds Message Details & Repeat actions to long-press menus."), sectionId: self.section)
 
         case .archiveHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: "LOCAL MESSAGE ARCHIVE", sectionId: self.section)
@@ -266,7 +351,7 @@ private enum XtzSettingsEntry: ItemListNodeEntry {
             return ItemListTextItem(presentationData: presentationData, text: .plain("Deleted and edited message snapshots are stored locally on this device only, isolated per account."), sectionId: self.section)
 
         case .aboutFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain("XTZGram for iOS 13.5-xtz.4 by Fruzz • gram.xtzhub.tech\nBuilt cleanly from official Telegram-iOS."), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain("XTZGram for iOS 13.5-xtz.6 by Fruzz • gram.xtzhub.tech\nBuilt cleanly from official Telegram-iOS."), sectionId: self.section)
         }
     }
 }
@@ -283,9 +368,18 @@ private func xtzSettingsEntries(archiveCount: Int) -> [XtzSettingsEntry] {
     entries.append(.appearanceHeader)
     entries.append(.applyBerryPlum)
     entries.append(.resetTheme)
+    entries.append(.timeWithSeconds(XtzConfig.timeWithSeconds))
+    entries.append(.disableNumberRounding(XtzConfig.disableNumberRounding))
+    entries.append(.hideStories(XtzConfig.hideStories))
+    entries.append(.hideSponsored(XtzConfig.hideSponsored))
+    entries.append(.appearanceFooter)
+
+    entries.append(.streamerHeader)
+    entries.append(.streamerMode(XtzConfig.streamerMode))
     entries.append(.hidePhone(XtzConfig.hidePhoneNumber))
     entries.append(.showUserIds(XtzConfig.showUserIds))
-    entries.append(.appearanceFooter)
+    entries.append(.showRegDate(XtzConfig.showRegDate))
+    entries.append(.streamerFooter)
 
     entries.append(.ghostHeader)
     entries.append(.ghostMaster(ghost))
@@ -298,6 +392,8 @@ private func xtzSettingsEntries(archiveCount: Int) -> [XtzSettingsEntry] {
     entries.append(.contentHeader)
     entries.append(.allowProtectedCopy(XtzConfig.allowProtectedCopy))
     entries.append(.keepViewOnce(XtzConfig.keepViewOnceMedia))
+    entries.append(.showMessageDetails(XtzConfig.showMessageDetails))
+    entries.append(.showRepeatAction(XtzConfig.showRepeatAction))
     entries.append(.contentFooter)
 
     entries.append(.archiveHeader)
@@ -380,11 +476,30 @@ public func xtzSettingsController(context: AccountContext) -> ViewController {
             }).start()
             showToast("Default Night theme restored")
         },
+        toggleStreamerMode: { value in
+            XtzConfig.streamerMode = value
+            showToast(value ? "Streamer Mode ON" : "Streamer Mode OFF")
+        },
         toggleHidePhone: { value in
             XtzConfig.hidePhoneNumber = value
         },
         toggleShowUserIds: { value in
             XtzConfig.showUserIds = value
+        },
+        toggleShowRegDate: { value in
+            XtzConfig.showRegDate = value
+        },
+        toggleTimeWithSeconds: { value in
+            XtzConfig.timeWithSeconds = value
+        },
+        toggleDisableNumberRounding: { value in
+            XtzConfig.disableNumberRounding = value
+        },
+        toggleHideStories: { value in
+            XtzConfig.hideStories = value
+        },
+        toggleHideSponsored: { value in
+            XtzConfig.hideSponsored = value
         },
         toggleGhostMode: { value in
             XtzConfig.ghostModeEnabled = value
@@ -406,6 +521,12 @@ public func xtzSettingsController(context: AccountContext) -> ViewController {
         },
         toggleKeepViewOnce: { value in
             XtzConfig.keepViewOnceMedia = value
+        },
+        toggleShowMessageDetails: { value in
+            XtzConfig.showMessageDetails = value
+        },
+        toggleShowRepeatAction: { value in
+            XtzConfig.showRepeatAction = value
         },
         toggleArchiveDeleted: { value in
             XtzConfig.archiveDeletedMessages = value

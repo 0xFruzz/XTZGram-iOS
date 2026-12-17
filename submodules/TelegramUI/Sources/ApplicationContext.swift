@@ -379,7 +379,7 @@ final class AuthorizedApplicationContext {
                                 return
                             }
                             
-                            guard !locked else {
+                            guard !locked, !XtzConfig.streamerMode else {
                                 return
                             }
                             let isMuted = firstMessage.attributes.contains(where: { attribute in

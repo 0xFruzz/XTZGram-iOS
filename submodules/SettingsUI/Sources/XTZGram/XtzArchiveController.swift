@@ -416,3 +416,170 @@ public func xtzMessageEditHistoryController(context: AccountContext, currentText
     }
     return controller
 }
+
+public struct XtzMessageDetailsInfo {
+    public let messageId: Int32
+    public let chatId: Int64
+    public let authorId: Int64?
+    public let authorName: String?
+    public let authorUsername: String?
+    public let timestamp: Int32
+    public let editedTimestamp: Int32?
+    public let textLength: Int
+    public let mediaSummary: String
+    public let isDeleted: Bool
+    public let editCount: Int
+
+    public init(
+        messageId: Int32,
+        chatId: Int64,
+        authorId: Int64?,
+        authorName: String?,
+        authorUsername: String?,
+        timestamp: Int32,
+        editedTimestamp: Int32?,
+        textLength: Int,
+        mediaSummary: String,
+        isDeleted: Bool,
+        editCount: Int
+    ) {
+        self.messageId = messageId
+        self.chatId = chatId
+        self.authorId = authorId
+        self.authorName = authorName
+        self.authorUsername = authorUsername
+        self.timestamp = timestamp
+        self.editedTimestamp = editedTimestamp
+        self.textLength = textLength
+        self.mediaSummary = mediaSummary
+        self.isDeleted = isDeleted
+        self.editCount = editCount
+    }
+}
+
+private enum XtzDetailsEntry: ItemListNodeEntry {
+    case header(String)
+    case row(Int32, String, String)
+
+    var section: ItemListSectionId { return 0 }
+
+    var stableId: Int32 {
+        switch self {
+        case .header: return 0
+        case let .row(idx, _, _): return 10 + idx
+        }
+    }
+
+    static func <(lhs: XtzDetailsEntry, rhs: XtzDetailsEntry) -> Bool {
+        return lhs.stableId < rhs.stableId
+    }
+
+    func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
+        let arguments = arguments as! XtzEditHistoryArguments
+        switch self {
+        case let .header(title):
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: title, sectionId: self.section)
+        case let .row(_, title, value):
+            return ItemListDisclosureItem(
+                presentationData: presentationData,
+                systemStyle: .glass,
+                title: title,
+                label: value,
+                sectionId: self.section,
+                style: .blocks,
+                disclosureStyle: .none,
+                action: {
+                    arguments.copyText(value)
+                }
+            )
+        }
+    }
+}
+
+public func xtzMessageDetailsController(context: AccountContext, info: XtzMessageDetailsInfo) -> ViewController {
+    var presentControllerImpl: ((ViewController, PresentationContextType) -> Void)?
+
+    let arguments = XtzEditHistoryArguments(copyText: { text in
+        guard !text.isEmpty else { return }
+        UIPasteboard.general.string = text
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let undo = UndoOverlayController(
+            presentationData: presentationData,
+            content: .copy(text: presentationData.strings.Conversation_MessageCopied),
+            elevatedLayout: false,
+            action: { _ in return false }
+        )
+        presentControllerImpl?(undo, .current)
+    })
+
+    let formatter = DateFormatter()
+    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+
+    let signal = context.sharedContext.presentationData
+    |> deliverOnMainQueue
+    |> map { presentationData -> (ItemListControllerState, (ItemListNodeState, Any)) in
+        let isRu = presentationData.strings.baseLanguageCode.hasPrefix("ru")
+        var entries: [XtzDetailsEntry] = []
+        entries.append(.header(isRu ? "ИНФОРМАЦИЯ О СООБЩЕНИИ" : "MESSAGE INFO"))
+
+        var idx: Int32 = 0
+        func add(_ title: String, _ value: String) {
+            entries.append(.row(idx, title, value))
+            idx += 1
+        }
+
+        add("Message ID", "\(info.messageId)")
+        add(isRu ? "ID чата" : "Chat ID", XtzConfig.displayId(info.chatId))
+        if let authorId = info.authorId {
+            add(isRu ? "ID отправителя" : "Sender ID", XtzConfig.displayId(authorId))
+            if XtzConfig.showRegDate, let regDate = XtzConfig.estimateRegistrationDate(userId: authorId, isRussian: isRu) {
+                add(isRu ? "Дата рег. (прибл.)" : "Reg. Date (est.)", regDate)
+            }
+        }
+        if let authorName = info.authorName, !authorName.isEmpty {
+            add(isRu ? "Отправитель" : "Author", authorName)
+        }
+        if let authorUsername = info.authorUsername, !authorUsername.isEmpty, !XtzConfig.streamerMode {
+            add("Username", "@\(authorUsername)")
+        }
+        let sentStr = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(info.timestamp)))
+        add(isRu ? "Отправлено" : "Sent", sentStr)
+        if let editedTs = info.editedTimestamp {
+            let editStr = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(editedTs)))
+            add(isRu ? "Изменено" : "Edited", editStr)
+        }
+        if info.editCount > 0 {
+            add(isRu ? "Правки в архиве" : "Archived Edits", "\(info.editCount)")
+        }
+        if info.isDeleted {
+            add(isRu ? "Статус" : "Status", isRu ? "🗑 Удалено" : "🗑 Deleted")
+        }
+        if info.textLength > 0 {
+            add(isRu ? "Символов" : "Characters", "\(info.textLength)")
+        }
+        if !info.mediaSummary.isEmpty {
+            add(isRu ? "Медиа" : "Media", info.mediaSummary)
+        }
+
+        let controllerState = ItemListControllerState(
+            presentationData: ItemListPresentationData(presentationData),
+            title: .text(isRu ? "Детали сообщения" : "Message Details"),
+            leftNavigationButton: nil,
+            rightNavigationButton: nil,
+            backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back)
+        )
+        let listState = ItemListNodeState(
+            presentationData: ItemListPresentationData(presentationData),
+            entries: entries,
+            style: .blocks,
+            animateChanges: false
+        )
+        return (controllerState, (listState, arguments))
+    }
+
+    let controller = ItemListController(context: context, state: signal)
+    presentControllerImpl = { [weak controller] target, presentationContext in
+        controller?.present(target, in: presentationContext)
+    }
+    return controller
+}

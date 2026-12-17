@@ -1368,15 +1368,77 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
         }
         
         let xtzEditHistory = XtzConfig.archiveEditedMessages ? XtzMessageArchive.shared.editHistory(accountPeerId: context.account.peerId, messageId: message.id) : []
+        let xtzIsRu = chatPresentationInterfaceState.strings.baseLanguageCode.hasPrefix("ru")
         if !xtzEditHistory.isEmpty {
-            let isRu = chatPresentationInterfaceState.strings.baseLanguageCode.hasPrefix("ru")
-            let title = isRu ? "История изменений (\(xtzEditHistory.count))" : "Edit History (\(xtzEditHistory.count))"
+            let title = xtzIsRu ? "История изменений (\(xtzEditHistory.count))" : "Edit History (\(xtzEditHistory.count))"
             actions.append(.action(ContextMenuActionItem(text: title, icon: { theme in
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Edit"), color: theme.actionSheet.primaryTextColor)
             }, action: { _, f in
                 f(.default)
                 let controller = xtzMessageEditHistoryController(context: context, currentText: message.text, history: xtzEditHistory)
                 controllerInteraction.navigationController()?.pushViewController(controller)
+            })))
+        }
+        if XtzConfig.showMessageDetails {
+            let detailsTitle = xtzIsRu ? "Детали сообщения" : "Message Details"
+            let xtzDeleted = XtzMessageArchive.shared.isDeleted(accountPeerId: context.account.peerId, messageId: message.id)
+            var xtzEditedTs: Int32?
+            for attr in message.attributes {
+                if let editedAttr = attr as? EditedMessageAttribute {
+                    xtzEditedTs = editedAttr.date
+                    break
+                }
+            }
+            let xtzMediaDesc: String
+            if message.media.contains(where: { $0 is TelegramMediaImage }) {
+                xtzMediaDesc = "Photo"
+            } else if let file = message.media.compactMap({ $0 as? TelegramMediaFile }).first {
+                xtzMediaDesc = file.fileName ?? (file.isVoice ? "Voice" : (file.isInstantVideo ? "Video Message" : (file.isVideo ? "Video" : (file.isSticker ? "Sticker" : "File"))))
+            } else {
+                xtzMediaDesc = ""
+            }
+            let xtzDetailsInfo = XtzMessageDetailsInfo(
+                messageId: message.id.id,
+                chatId: message.id.peerId.id._internalGetInt64Value(),
+                authorId: message.author?.id.id._internalGetInt64Value(),
+                authorName: message.author.map { EnginePeer($0).displayTitle(strings: chatPresentationInterfaceState.strings, displayOrder: chatPresentationInterfaceState.nameDisplayOrder) },
+                authorUsername: message.author?.addressName,
+                timestamp: message.timestamp,
+                editedTimestamp: xtzEditedTs,
+                textLength: message.text.count,
+                mediaSummary: xtzMediaDesc,
+                isDeleted: xtzDeleted,
+                editCount: xtzEditHistory.count
+            )
+            actions.append(.action(ContextMenuActionItem(text: detailsTitle, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Info"), color: theme.actionSheet.primaryTextColor)
+            }, action: { _, f in
+                f(.default)
+                let controller = xtzMessageDetailsController(context: context, info: xtzDetailsInfo)
+                controllerInteraction.navigationController()?.pushViewController(controller)
+            })))
+        }
+        if XtzConfig.showRepeatAction, !message.text.isEmpty, let repeatPeerId = chatPresentationInterfaceState.chatLocation.peerId {
+            let repeatTitle = xtzIsRu ? "Повторить" : "Repeat"
+            let repeatEntities = message.attributes.filter { $0 is TextEntitiesMessageAttribute }
+            actions.append(.action(ContextMenuActionItem(text: repeatTitle, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Forward"), color: theme.actionSheet.primaryTextColor)
+            }, action: { _, f in
+                f(.default)
+                let _ = enqueueMessages(account: context.account, peerId: repeatPeerId, messages: [
+                    .message(
+                        text: message.text,
+                        attributes: repeatEntities,
+                        inlineStickers: [:],
+                        mediaReference: nil,
+                        threadId: chatPresentationInterfaceState.chatLocation.threadId,
+                        replyToMessageId: nil,
+                        replyToStoryId: nil,
+                        localGroupingKey: nil,
+                        correlationId: nil,
+                        bubbleUpEmojiOrStickersets: []
+                    )
+                ]).start()
             })))
         }
 

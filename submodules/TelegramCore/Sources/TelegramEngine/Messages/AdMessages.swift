@@ -280,6 +280,9 @@ public class AdMessagesHistoryContext {
     public let messageId: EngineMessage.Id?
     
     public var state: Signal<(interPostInterval: Int32?, messages: [Message], startDelay: Int32?, betweenDelay: Int32?), NoError> {
+        if XtzConfig.hideSponsored {
+            return .single((nil, [], nil, nil))
+        }
         return Signal { subscriber in
             let disposable = MetaDisposable()
             

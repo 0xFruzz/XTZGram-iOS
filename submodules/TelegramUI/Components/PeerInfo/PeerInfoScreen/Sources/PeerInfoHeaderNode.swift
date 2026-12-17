@@ -1300,7 +1300,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 title = "" //"\u{00A0}"
             }
             if title.isEmpty {
-                if !XtzConfig.hidePhoneNumber, case let .user(user) = peer, let phone = user.phone {
+                if !XtzConfig.effectiveHidePhone, case let .user(user) = peer, let phone = user.phone {
                     title = formatPhoneNumber(context: self.context, number: phone)
                 } else if let addressName = peer.addressName {
                     title = "@\(addressName)"
@@ -1315,14 +1315,14 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             
             if self.isSettings, case let .user(user) = peer {
                 var subtitleParts: [String] = []
-                if !XtzConfig.hidePhoneNumber, let phone = user.phone, !phone.isEmpty {
+                if !XtzConfig.effectiveHidePhone, let phone = user.phone, !phone.isEmpty {
                     subtitleParts.append(formatPhoneNumber(context: self.context, number: phone))
                 }
                 if let mainUsername = user.addressName, !mainUsername.isEmpty {
-                    subtitleParts.append("@\(mainUsername)")
+                    subtitleParts.append(XtzConfig.streamerMode ? "@••••••" : "@\(mainUsername)")
                 }
                 if XtzConfig.showUserIds {
-                    subtitleParts.append("ID: \(user.id.id._internalGetInt64Value())")
+                    subtitleParts.append("ID: \(XtzConfig.displayId(user.id.id._internalGetInt64Value()))")
                 }
                 let subtitle = subtitleParts.joined(separator: " • ")
                 subtitleStringText = subtitle

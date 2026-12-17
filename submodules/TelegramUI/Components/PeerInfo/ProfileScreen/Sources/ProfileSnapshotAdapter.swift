@@ -160,9 +160,24 @@ extension ProfileSnapshot {
             birthday = ProfileBirthday(text: stringForCompactBirthday(value, strings: strings, showAge: true), isToday: hasBirthdayToday(birthday: value))
         }
 
+        var xtzExtraParts: [String] = []
+        if XtzConfig.showUserIds {
+            xtzExtraParts.append("ID: \(XtzConfig.displayId(user.id.id._internalGetInt64Value()))")
+        }
+        if XtzConfig.showRegDate, let regDate = XtzConfig.estimateRegistrationDate(userId: user.id.id._internalGetInt64Value(), isRussian: strings.baseLanguageCode.hasPrefix("ru")) {
+            xtzExtraParts.append(regDate)
+        }
+        let xtzEffectiveStatus: String
+        if xtzExtraParts.isEmpty {
+            xtzEffectiveStatus = statusText
+        } else {
+            let suffix = xtzExtraParts.joined(separator: " • ")
+            xtzEffectiveStatus = statusText.isEmpty ? suffix : "\(statusText) • \(suffix)"
+        }
+
         self.init(
             title: title,
-            statusText: XtzConfig.showUserIds ? (statusText.isEmpty ? "ID: \(user.id.id._internalGetInt64Value())" : "\(statusText) • ID: \(user.id.id._internalGetInt64Value())") : statusText,
+            statusText: xtzEffectiveStatus,
             level: level,
             badge: badge,
             look: look,
@@ -174,7 +189,7 @@ extension ProfileSnapshot {
             isFake: user.isFake,
             isScam: user.isScam,
             isBlocked: cachedUserData?.isBlocked ?? false,
-            phone: XtzConfig.hidePhoneNumber ? nil : user.phone.flatMap { $0.isEmpty ? nil : formatPhoneNumber(context: context, number: $0) },
+            phone: XtzConfig.effectiveHidePhone ? nil : user.phone.flatMap { $0.isEmpty ? nil : formatPhoneNumber(context: context, number: $0) },
             usernames: usernames,
             birthday: birthday,
             about: cachedUserData?.about,

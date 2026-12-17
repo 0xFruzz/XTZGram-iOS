@@ -34,7 +34,7 @@ enum ProfileMyProfileEditPage {
             }
         }
         var phone = ""
-        if !XtzConfig.hidePhoneNumber, case let .user(user) = data?.peer, let number = user.phone {
+        if !XtzConfig.effectiveHidePhone, case let .user(user) = data?.peer, let number = user.phone {
             phone = formatPhoneNumber(context: context, number: number)
         }
         var username = ""

@@ -91,7 +91,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
                 interaction.openSettings(.premiumManagement)
             }))
         } else if settings.suggestPhoneNumberConfirmation, case let .user(peer) = data.peer {
-            let phoneNumber = XtzConfig.hidePhoneNumber ? "•••" : formatPhoneNumber(context: context, number: peer.phone ?? "")
+            let phoneNumber = XtzConfig.effectiveHidePhone ? "•••" : formatPhoneNumber(context: context, number: peer.phone ?? "")
             items[.phone]!.append(PeerInfoScreenInfoItem(id: 0, title: presentationData.strings.Settings_CheckPhoneNumberTitle(phoneNumber).string, text: .markdown(presentationData.strings.Settings_CheckPhoneNumberText), linkAction: { link in
                 if case .tap = link {
                     interaction.openFaq(presentationData.strings.Settings_CheckPhoneNumberFAQAnchor)
@@ -263,7 +263,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         interaction.openSettings(.chatFolders)
     }))
     
-    let xtzBadges: [String] = [XtzConfig.wsProxyEnabled ? "WS" : nil, XtzConfig.ghostModeEnabled ? "Ghost" : nil].compactMap { $0 }
+    let xtzBadges: [String] = [XtzConfig.wsProxyEnabled ? "WS" : nil, XtzConfig.ghostModeEnabled ? "Ghost" : nil, XtzConfig.streamerMode ? "Stream" : nil].compactMap { $0 }
     items[.xtzgram]!.append(PeerInfoScreenDisclosureItem(id: 99, label: xtzBadges.isEmpty ? .none : .text(xtzBadges.joined(separator: " • ")), text: "XTZGram", icon: PresentationResourcesSettings.xtzgram, action: {
         interaction.openSettings(.xtzgram)
     }))
@@ -491,7 +491,7 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
     }
     
     if case let .user(user) = data.peer {
-        let phoneLabel = XtzConfig.hidePhoneNumber ? "" : (user.phone.flatMap({ formatPhoneNumber(context: context, number: $0) }) ?? "")
+        let phoneLabel = XtzConfig.effectiveHidePhone ? "" : (user.phone.flatMap({ formatPhoneNumber(context: context, number: $0) }) ?? "")
         items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(phoneLabel), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
             interaction.openSettings(.phoneNumber)
         }))

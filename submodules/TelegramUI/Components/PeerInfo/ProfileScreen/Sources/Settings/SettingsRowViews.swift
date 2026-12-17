@@ -112,7 +112,7 @@ enum SettingsRowBuilder {
                         if case let .user(user) = data.peer {
                             phone = user.phone ?? ""
                         }
-                        let phoneNumber = XtzConfig.hidePhoneNumber ? "•••" : formatPhoneNumber(context: context, number: phone)
+                        let phoneNumber = XtzConfig.effectiveHidePhone ? "•••" : formatPhoneNumber(context: context, number: phone)
                         let anchor = strings.Settings_CheckPhoneNumberFAQAnchor
                         cardRows.append(notice("phone.notice", title: strings.Settings_CheckPhoneNumberTitle(phoneNumber).string, text: strings.Settings_CheckPhoneNumberText, isWarning: false, linkAction: { link in
                             if case .tap = link {
@@ -263,7 +263,7 @@ enum SettingsRowBuilder {
                 sections.append(ProfileSectionStackView.Section(id: "settings.\(section.rawValue)", header: nil, rows: cardRows, footer: nil))
             }
             if section == xtzAnchorSection {
-                let xtzBadges: [String] = [XtzConfig.wsProxyEnabled ? "WS" : nil, XtzConfig.ghostModeEnabled ? "Ghost" : nil].compactMap { $0 }
+                let xtzBadges: [String] = [XtzConfig.wsProxyEnabled ? "WS" : nil, XtzConfig.ghostModeEnabled ? "Ghost" : nil, XtzConfig.streamerMode ? "Stream" : nil].compactMap { $0 }
                 let xtzRow = disclosure("xtzgram", icon: PresentationResourcesSettings.xtzgram, title: "XTZGram", value: xtzBadges.isEmpty ? .none : .text(xtzBadges.joined(separator: " • ")), destination: .xtzgram)
                 sections.append(ProfileSectionStackView.Section(id: "settings.xtzgram", header: nil, rows: [xtzRow], footer: nil))
             }

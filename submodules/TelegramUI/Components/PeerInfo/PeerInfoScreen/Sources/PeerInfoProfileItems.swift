@@ -180,7 +180,7 @@ func infoItems(
             ))
         }
         
-        if !XtzConfig.hidePhoneNumber, let phone = user.phone {
+        if !XtzConfig.effectiveHidePhone, let phone = user.phone {
             let formattedPhone = formatPhoneNumber(context: context, number: phone)
             let label: String
             if formattedPhone.hasPrefix("+888 ") {
@@ -197,9 +197,18 @@ func infoItems(
             }))
         }
         if XtzConfig.showUserIds {
-            let idText = "\(user.id.id._internalGetInt64Value())"
+            let rawId = user.id.id._internalGetInt64Value()
+            let idText = XtzConfig.displayId(rawId)
             items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 9901, label: "ID", text: idText, textColor: .primary, action: { _, _ in
-                UIPasteboard.general.string = idText
+                UIPasteboard.general.string = "\(rawId)"
+            }, requestLayout: { animated in
+                interaction.requestLayout(animated)
+            }))
+        }
+        if XtzConfig.showRegDate, let regDate = XtzConfig.estimateRegistrationDate(userId: user.id.id._internalGetInt64Value(), isRussian: presentationData.strings.baseLanguageCode.hasPrefix("ru")) {
+            let regLabel = presentationData.strings.baseLanguageCode.hasPrefix("ru") ? "Регистрация (прибл.)" : "Registration (est.)"
+            items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 9902, label: regLabel, text: regDate, textColor: .primary, action: { _, _ in
+                UIPasteboard.general.string = regDate
             }, requestLayout: { animated in
                 interaction.requestLayout(animated)
             }))

@@ -20,7 +20,7 @@ extension SettingsScreen {
         }
         let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
         var actions: [ContextMenuAction] = []
-        if !XtzConfig.hidePhoneNumber, let phone = user.phone, !phone.isEmpty {
+        if !XtzConfig.effectiveHidePhone, let phone = user.phone, !phone.isEmpty {
             actions.append(ContextMenuAction(content: .text(title: presentationData.strings.Settings_CopyPhoneNumber, accessibilityLabel: presentationData.strings.Settings_CopyPhoneNumber), action: { [weak self] in
                 guard let self else {
                     return
