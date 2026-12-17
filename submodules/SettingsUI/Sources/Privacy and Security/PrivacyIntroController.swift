@@ -50,7 +50,7 @@ public enum PrivacyIntroControllerMode {
             case .twoStepVerification:
                 return strings.TwoStepAuth_AdditionalPassword
             case let .changePhoneNumber(phoneNumber):
-                return formatPhoneNumber(context: context, number: phoneNumber)
+                return XtzConfig.hidePhoneNumber ? strings.ChangePhoneNumberNumber_Title : formatPhoneNumber(context: context, number: phoneNumber)
         }
     }
     

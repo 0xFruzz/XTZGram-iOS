@@ -37,6 +37,22 @@ public final class XtzWsProxy {
         return self._boundPort
     }
 
+    public static func isInternalServer(_ server: ProxyServerSettings) -> Bool {
+        guard server.host == "127.0.0.1", case let .mtp(secret) = server.connection else {
+            return false
+        }
+        let expected = Data([0xDD]) + XtzConfig.getOrCreateWsProxySecret()
+        if secret == expected {
+            return true
+        }
+        let configuredPort = XtzConfig.wsProxyPort
+        let currentPort = Int32(XtzWsProxy.shared.boundPort)
+        if server.port == configuredPort || (currentPort > 0 && server.port == currentPort) || server.port == 1443 {
+            return secret.first == 0xDD
+        }
+        return false
+    }
+
     public func statusText() -> String {
         self.stateLock.lock()
         let running = self._isRunning
@@ -213,10 +229,7 @@ public final class XtzWsProxy {
 
         let _ = updateProxySettingsInteractively(accountManager: accountManager, { current in
             var servers = current.servers.filter { server in
-                if server.host == "127.0.0.1", case let .mtp(existingSecret) = server.connection {
-                    return existingSecret != ddSecret
-                }
-                return true
+                return !XtzWsProxy.isInternalServer(server)
             }
             servers.insert(targetServer, at: 0)
             return ProxySettings(
@@ -232,15 +245,34 @@ public final class XtzWsProxy {
         var ddSecret = Data([0xDD])
         ddSecret.append(secret)
         let _ = updateProxySettingsInteractively(accountManager: accountManager, { current in
-            if let active = current.activeServer, active.host == "127.0.0.1", case let .mtp(activeSecret) = active.connection {
-                if secret.isEmpty || activeSecret == ddSecret {
-                    return ProxySettings(
-                        enabled: false,
-                        servers: current.servers,
-                        activeServer: current.activeServer,
-                        useForCalls: current.useForCalls
-                    )
+            let remainingServers = current.servers.filter { server in
+                if XtzWsProxy.isInternalServer(server) {
+                    return false
                 }
+                if server.host == "127.0.0.1", case let .mtp(s) = server.connection, !secret.isEmpty && s == ddSecret {
+                    return false
+                }
+                return true
+            }
+            let activeIsOurs: Bool
+            if let active = current.activeServer {
+                if XtzWsProxy.isInternalServer(active) {
+                    activeIsOurs = true
+                } else if active.host == "127.0.0.1", case let .mtp(activeSecret) = active.connection, (secret.isEmpty || activeSecret == ddSecret) {
+                    activeIsOurs = true
+                } else {
+                    activeIsOurs = false
+                }
+            } else {
+                activeIsOurs = false
+            }
+            if activeIsOurs || remainingServers.count != current.servers.count {
+                return ProxySettings(
+                    enabled: activeIsOurs ? false : current.enabled,
+                    servers: remainingServers,
+                    activeServer: activeIsOurs ? nil : current.activeServer,
+                    useForCalls: current.useForCalls
+                )
             }
             return current
         }).start()

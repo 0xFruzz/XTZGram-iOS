@@ -118,6 +118,9 @@ private final class ProxyServerPreviewSheetContent: CombinedComponent {
             guard !self.inProgress else {
                 return
             }
+            if XtzConfig.wsProxyEnabled {
+                return
+            }
             
             let presentationData = self.sharedContext.currentPresentationData.with { $0 }
             

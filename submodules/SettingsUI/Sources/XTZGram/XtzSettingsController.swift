@@ -344,20 +344,26 @@ public func xtzSettingsController(context: AccountContext) -> ViewController {
         },
         applyBerryPlum: {
             let themeRef: PresentationThemeReference = .builtin(.nightAccent)
+            let berryWallpaper = xtzBerryPlumWallpaper()
             let accent = PresentationThemeAccentColor(
                 index: 777,
                 baseColor: .custom,
                 accentColor: 0xD4607A,
                 bubbleColors: [0x6E273F, 0x8C3352],
-                wallpaper: .color(0x1E1418)
+                wallpaper: berryWallpaper
             )
             let _ = updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
                 var accents = current.themeSpecificAccentColors
                 accents[themeRef.index] = accent
                 var wallpapers = current.themeSpecificChatWallpapers
-                wallpapers[themeRef.index] = .color(0x1E1418)
+                wallpapers[themeRef.index] = berryWallpaper
+                wallpapers[coloredThemeIndex(reference: themeRef, accentColor: accent)] = berryWallpaper
+                var autoSwitch = current.automaticThemeSwitchSetting
+                autoSwitch.theme = themeRef
+                autoSwitch.force = false
                 return current
                     .withUpdatedTheme(themeRef)
+                    .withUpdatedAutomaticThemeSwitchSetting(autoSwitch)
                     .withUpdatedThemeSpecificAccentColors(accents)
                     .withUpdatedThemeSpecificChatWallpapers(wallpapers)
             }).start()
@@ -366,7 +372,11 @@ public func xtzSettingsController(context: AccountContext) -> ViewController {
         resetTheme: {
             let themeRef: PresentationThemeReference = .builtin(.night)
             let _ = updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
-                return current.withUpdatedTheme(themeRef)
+                var autoSwitch = current.automaticThemeSwitchSetting
+                autoSwitch.theme = themeRef
+                return current
+                    .withUpdatedTheme(themeRef)
+                    .withUpdatedAutomaticThemeSwitchSetting(autoSwitch)
             }).start()
             showToast("Default Night theme restored")
         },

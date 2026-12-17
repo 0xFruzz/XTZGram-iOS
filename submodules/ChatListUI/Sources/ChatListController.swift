@@ -7232,7 +7232,9 @@ private final class ChatListLocationContext {
         let hasProxy = context.sharedContext.accountManager.sharedData(keys: [SharedDataKeys.proxySettings])
         |> map { sharedData -> (Bool, Bool) in
             if let settings = sharedData.entries[SharedDataKeys.proxySettings]?.get(ProxySettings.self) {
-                return (!settings.servers.isEmpty, settings.enabled)
+                let userServers = settings.servers.filter { !XtzWsProxy.isInternalServer($0) }
+                let userEnabled = settings.enabled && (settings.activeServer.map { !XtzWsProxy.isInternalServer($0) } ?? false)
+                return (!userServers.isEmpty, userEnabled)
             } else {
                 return (false, false)
             }

@@ -625,7 +625,7 @@ private func dataAndStorageControllerEntries(context: AccountContext, state: Dat
     }
     
     let proxyValue: String
-    if let proxySettings = data.proxySettings, let activeServer = proxySettings.activeServer, proxySettings.enabled {
+    if let proxySettings = data.proxySettings, let activeServer = proxySettings.activeServer, proxySettings.enabled, !XtzWsProxy.isInternalServer(activeServer) {
         switch activeServer.connection {
             case .socks5:
                 proxyValue = presentationData.strings.ChatSettings_ConnectionType_UseSocks5

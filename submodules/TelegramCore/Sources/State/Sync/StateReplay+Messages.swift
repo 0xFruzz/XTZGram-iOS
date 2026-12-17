@@ -327,39 +327,87 @@ extension ReplayContext {
     func applyDeleteMessagesWithGlobalIds(_ ids: [Int32]) {
         // An id that names no stored message names no chat: the counters that could count it are forgotten.
         let resolvedIds = transaction.messageIdsForGlobalIds(ids)
+        var preservedGlobalIds = Set<Int32>()
         if XtzConfig.archiveDeletedMessages {
             for messageId in resolvedIds {
-                if let existing = transaction.getMessage(messageId) {
-                    XtzMessageArchive.shared.recordDeleted(accountPeerId: accountPeerId, message: existing, transaction: transaction)
+                if let existing = transaction.getMessage(messageId),
+                   XtzMessageArchive.shared.recordDeleted(accountPeerId: accountPeerId, message: existing, transaction: transaction) {
+                    preservedGlobalIds.insert(messageId.id)
+                    transaction.updateMessage(messageId, update: { current in
+                        return .update(StoreMessage(
+                            id: current.id,
+                            customStableId: nil,
+                            globallyUniqueId: current.globallyUniqueId,
+                            groupingKey: current.groupingKey,
+                            threadId: current.threadId,
+                            timestamp: current.timestamp,
+                            flags: StoreMessageFlags(current.flags),
+                            tags: current.tags,
+                            globalTags: current.globalTags,
+                            localTags: current.localTags,
+                            forwardInfo: current.forwardInfo.flatMap(StoreMessageForwardInfo.init),
+                            authorId: current.author?.id,
+                            text: current.text,
+                            attributes: current.attributes,
+                            media: current.media
+                        ))
+                    })
                 }
             }
         }
+        let idsToDelete = preservedGlobalIds.isEmpty ? ids : ids.filter { !preservedGlobalIds.contains($0) }
         let attributed = resolvedIds.count
-        var resourceIds: [MediaResourceId] = []
-        transaction.deleteMessagesWithGlobalIds(ids, forEachMedia: { media in
-            addMessageMediaResourceIdsToRemove(media: media, resourceIds: &resourceIds)
-        })
-        if !resourceIds.isEmpty {
-            let _ = mediaBox.removeCachedResources(Array(Set(resourceIds)), force: true).start()
+        if !idsToDelete.isEmpty {
+            var resourceIds: [MediaResourceId] = []
+            transaction.deleteMessagesWithGlobalIds(idsToDelete, forEachMedia: { media in
+                addMessageMediaResourceIdsToRemove(media: media, resourceIds: &resourceIds)
+            })
+            if !resourceIds.isEmpty {
+                let _ = mediaBox.removeCachedResources(Array(Set(resourceIds)), force: true).start()
+            }
+            deletedMessageIds.append(contentsOf: idsToDelete.map { .global($0) })
         }
-        deletedMessageIds.append(contentsOf: ids.map { .global($0) })
         if attributed < Set(ids).count {
             forgetMessageCountersOfUnattributedIds(transaction: transaction)
         }
     }
     
     func applyDeleteMessages(_ ids: [MessageId]) {
+        var preservedIds = Set<MessageId>()
         if XtzConfig.archiveDeletedMessages {
             for messageId in ids {
-                if let existing = transaction.getMessage(messageId) {
-                    XtzMessageArchive.shared.recordDeleted(accountPeerId: accountPeerId, message: existing, transaction: transaction)
+                if let existing = transaction.getMessage(messageId),
+                   XtzMessageArchive.shared.recordDeleted(accountPeerId: accountPeerId, message: existing, transaction: transaction) {
+                    preservedIds.insert(messageId)
+                    transaction.updateMessage(messageId, update: { current in
+                        return .update(StoreMessage(
+                            id: current.id,
+                            customStableId: nil,
+                            globallyUniqueId: current.globallyUniqueId,
+                            groupingKey: current.groupingKey,
+                            threadId: current.threadId,
+                            timestamp: current.timestamp,
+                            flags: StoreMessageFlags(current.flags),
+                            tags: current.tags,
+                            globalTags: current.globalTags,
+                            localTags: current.localTags,
+                            forwardInfo: current.forwardInfo.flatMap(StoreMessageForwardInfo.init),
+                            authorId: current.author?.id,
+                            text: current.text,
+                            attributes: current.attributes,
+                            media: current.media
+                        ))
+                    })
                 }
             }
         }
-        _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, manualAddMessageThreadStatsDifference: { id, add, remove in
-            self.addMessageThreadStatsDifference(threadKey: id, remove: remove, addedMessagePeer: nil, addedMessageId: nil, isOutgoing: false)
-        })
-        deletedMessageIds.append(contentsOf: ids.map { .messageId($0) })
+        let idsToDelete = preservedIds.isEmpty ? ids : ids.filter { !preservedIds.contains($0) }
+        if !idsToDelete.isEmpty {
+            _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: idsToDelete, manualAddMessageThreadStatsDifference: { id, add, remove in
+                self.addMessageThreadStatsDifference(threadKey: id, remove: remove, addedMessagePeer: nil, addedMessageId: nil, isOutgoing: false)
+            })
+            deletedMessageIds.append(contentsOf: idsToDelete.map { .messageId($0) })
+        }
     }
     
     func applyUpdateMinAvailableMessage(_ id: MessageId) {

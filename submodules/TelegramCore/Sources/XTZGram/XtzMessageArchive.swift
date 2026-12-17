@@ -42,16 +42,84 @@ public struct XtzArchivedMessage: Codable, Equatable {
     }
 }
 
+private struct XtzMessageKey: Hashable {
+    let peerId: Int64
+    let messageId: Int32
+}
+
 public final class XtzMessageArchive {
     public static let shared = XtzMessageArchive()
 
     private let maxEntriesPerAccount = 2000
     private let queue = DispatchQueue(label: "tech.xtzhub.xtzgram.archive", qos: .utility)
+    private let indexLock = NSLock()
     private var cache: [Int64: [XtzArchivedMessage]] = [:]
+    private var deletedIndex: [Int64: Set<XtzMessageKey>] = [:]
+    private var editIndex: [Int64: [XtzMessageKey: [XtzArchivedMessage]]] = [:]
+    private var loadedIndexAccounts: Set<Int64> = []
     private let revisionPromise = ValuePromise<Int>(0, ignoreRepeated: false)
     private var revisionValue: Int = 0
 
     private init() {
+    }
+
+    private func ensureIndexLoadedLocked(accountKey: Int64) {
+        if self.loadedIndexAccounts.contains(accountKey) {
+            return
+        }
+        self.loadedIndexAccounts.insert(accountKey)
+        let url = self.storageURL(accountKey: accountKey)
+        var deletedSet = Set<XtzMessageKey>()
+        var editsMap: [XtzMessageKey: [XtzArchivedMessage]] = [:]
+        if let data = try? Data(contentsOf: url),
+           let decoded = try? JSONDecoder().decode([XtzArchivedMessage].self, from: data) {
+            for item in decoded {
+                let key = XtzMessageKey(peerId: item.peerId, messageId: item.messageId)
+                if item.kind == "deleted" {
+                    deletedSet.insert(key)
+                } else if item.kind == "edited" {
+                    editsMap[key, default: []].append(item)
+                }
+            }
+        }
+        self.deletedIndex[accountKey] = deletedSet
+        self.editIndex[accountKey] = editsMap
+    }
+
+    public func isDeleted(accountPeerId: PeerId, messageId: MessageId) -> Bool {
+        guard messageId.namespace == Namespaces.Message.Cloud else {
+            return false
+        }
+        let accountKey = accountPeerId.toInt64()
+        let key = XtzMessageKey(peerId: messageId.peerId.toInt64(), messageId: messageId.id)
+        self.indexLock.lock()
+        defer { self.indexLock.unlock() }
+        self.ensureIndexLoadedLocked(accountKey: accountKey)
+        return self.deletedIndex[accountKey]?.contains(key) ?? false
+    }
+
+    public func editHistory(accountPeerId: PeerId, messageId: MessageId) -> [XtzArchivedMessage] {
+        guard messageId.namespace == Namespaces.Message.Cloud else {
+            return []
+        }
+        let accountKey = accountPeerId.toInt64()
+        let key = XtzMessageKey(peerId: messageId.peerId.toInt64(), messageId: messageId.id)
+        self.indexLock.lock()
+        defer { self.indexLock.unlock() }
+        self.ensureIndexLoadedLocked(accountKey: accountKey)
+        return self.editIndex[accountKey]?[key] ?? []
+    }
+
+    public func editCount(accountPeerId: PeerId, messageId: MessageId) -> Int {
+        guard messageId.namespace == Namespaces.Message.Cloud else {
+            return 0
+        }
+        let accountKey = accountPeerId.toInt64()
+        let key = XtzMessageKey(peerId: messageId.peerId.toInt64(), messageId: messageId.id)
+        self.indexLock.lock()
+        defer { self.indexLock.unlock() }
+        self.ensureIndexLoadedLocked(accountKey: accountKey)
+        return self.editIndex[accountKey]?[key]?.count ?? 0
     }
 
     public var changesSignal: Signal<Int, NoError> {
@@ -150,21 +218,31 @@ public final class XtzMessageArchive {
         return ""
     }
 
-    internal func recordDeleted(accountPeerId: PeerId, message: Message, transaction: Transaction) {
+    @discardableResult
+    internal func recordDeleted(accountPeerId: PeerId, message: Message, transaction: Transaction) -> Bool {
         guard XtzConfig.archiveDeletedMessages else {
-            return
+            return false
         }
         guard message.id.namespace == Namespaces.Message.Cloud else {
-            return
+            return false
+        }
+        if message.media.contains(where: { $0 is TelegramMediaAction }) {
+            return false
         }
         let mediaSummary = XtzMessageArchive.summarizeMedia(message.media)
         if message.text.isEmpty && mediaSummary.isEmpty {
-            return
+            return false
         }
         let peerTitle = XtzMessageArchive.peerDisplayName(transaction.getPeer(message.id.peerId))
         let senderName = XtzMessageArchive.peerDisplayName(message.author ?? transaction.getPeer(message.id.peerId))
         let accountKey = accountPeerId.toInt64()
         let now = Int64(Date().timeIntervalSince1970)
+        let key = XtzMessageKey(peerId: message.id.peerId.toInt64(), messageId: message.id.id)
+        self.indexLock.lock()
+        self.ensureIndexLoadedLocked(accountKey: accountKey)
+        self.deletedIndex[accountKey, default: []].insert(key)
+        self.indexLock.unlock()
+
         let entry = XtzArchivedMessage(
             id: "del_\(message.id.peerId.toInt64())_\(message.id.id)_\(now)",
             kind: "deleted",
@@ -189,6 +267,7 @@ public final class XtzMessageArchive {
             }
             self.saveLocked(accountKey: accountKey, entries: list)
         }
+        return true
     }
 
     internal func recordEdited(accountPeerId: PeerId, previous: Message, newText: String, transaction: Transaction) {
@@ -222,6 +301,14 @@ public final class XtzMessageArchive {
             messageTimestamp: previous.timestamp,
             archivedAt: now
         )
+        let key = XtzMessageKey(peerId: previous.id.peerId.toInt64(), messageId: previous.id.id)
+        self.indexLock.lock()
+        self.ensureIndexLoadedLocked(accountKey: accountKey)
+        var existingEdits = self.editIndex[accountKey]?[key] ?? []
+        existingEdits.insert(entry, at: 0)
+        self.editIndex[accountKey, default: [:]][key] = existingEdits
+        self.indexLock.unlock()
+
         self.queue.async {
             var list = self.loadLocked(accountKey: accountKey)
             list.insert(entry, at: 0)
@@ -267,6 +354,11 @@ public final class XtzMessageArchive {
 
     public func clear(accountPeerId: PeerId) {
         let accountKey = accountPeerId.toInt64()
+        self.indexLock.lock()
+        self.deletedIndex[accountKey] = []
+        self.editIndex[accountKey] = [:]
+        self.loadedIndexAccounts.insert(accountKey)
+        self.indexLock.unlock()
         self.queue.async {
             self.saveLocked(accountKey: accountKey, entries: [])
         }

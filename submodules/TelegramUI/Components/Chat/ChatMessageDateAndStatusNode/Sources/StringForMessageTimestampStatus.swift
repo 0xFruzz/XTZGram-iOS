@@ -258,5 +258,16 @@ public func stringForMessageTimestampStatus(
         }
     }
     
+    if XtzConfig.archiveEditedMessages {
+        let edits = XtzMessageArchive.shared.editCount(accountPeerId: context.account.peerId, messageId: message.id)
+        if edits > 0 {
+            dateText = "(\(edits)) \(dateText)"
+        }
+    }
+    if XtzConfig.archiveDeletedMessages && XtzMessageArchive.shared.isDeleted(accountPeerId: context.account.peerId, messageId: message.id) {
+        let deletedWord = strings.baseLanguageCode.hasPrefix("ru") ? "удалено" : "deleted"
+        dateText = "🗑 \(deletedWord) • \(dateText)"
+    }
+    
     return dateText
 }

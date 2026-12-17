@@ -415,11 +415,11 @@ func proxyServerSettingsController(sharedContext: SharedAccountContext, context:
                             }
                         }
                     } else {
-                        let wasEmpty = settings.servers.isEmpty
+                        let visibleWasEmpty = settings.servers.filter({ !XtzWsProxy.isInternalServer($0) }).isEmpty
                         if !settings.servers.contains(proxyServerSettings) {
                             settings.servers.append(proxyServerSettings)
                         }
-                        if wasEmpty && settings.servers.count == 1 {
+                        if !XtzConfig.wsProxyEnabled && visibleWasEmpty && settings.servers.filter({ !XtzWsProxy.isInternalServer($0) }).count == 1 {
                             settings.activeServer = proxyServerSettings
                         }
                     }

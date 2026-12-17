@@ -1367,6 +1367,19 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             }
         }
         
+        let xtzEditHistory = XtzConfig.archiveEditedMessages ? XtzMessageArchive.shared.editHistory(accountPeerId: context.account.peerId, messageId: message.id) : []
+        if !xtzEditHistory.isEmpty {
+            let isRu = chatPresentationInterfaceState.strings.baseLanguageCode.hasPrefix("ru")
+            let title = isRu ? "История изменений (\(xtzEditHistory.count))" : "Edit History (\(xtzEditHistory.count))"
+            actions.append(.action(ContextMenuActionItem(text: title, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Edit"), color: theme.actionSheet.primaryTextColor)
+            }, action: { _, f in
+                f(.default)
+                let controller = xtzMessageEditHistoryController(context: context, currentText: message.text, history: xtzEditHistory)
+                controllerInteraction.navigationController()?.pushViewController(controller)
+            })))
+        }
+
         let isCopyProtected = chatPresentationInterfaceState.copyProtectionEnabled || message.isCopyProtected()
         if !messageText.isEmpty || richMessageMarkdown != nil || (resourceAvailable && isImage) || diceEmoji != nil {
             if !isExpired {

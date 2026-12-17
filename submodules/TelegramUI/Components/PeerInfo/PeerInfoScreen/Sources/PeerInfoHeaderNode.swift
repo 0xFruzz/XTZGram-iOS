@@ -1300,7 +1300,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 title = "" //"\u{00A0}"
             }
             if title.isEmpty {
-                if case let .user(user) = peer, let phone = user.phone {
+                if !XtzConfig.hidePhoneNumber, case let .user(user) = peer, let phone = user.phone {
                     title = formatPhoneNumber(context: self.context, number: phone)
                 } else if let addressName = peer.addressName {
                     title = "@\(addressName)"
@@ -1314,11 +1314,17 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             smallTitleAttributes = MultiScaleTextState.Attributes(font: Font.medium(28.0), color: .white, shadowColor: titleShadowColor)
             
             if self.isSettings, case let .user(user) = peer {
-                var subtitle = formatPhoneNumber(context: self.context, number: user.phone ?? "")
-                
-                if let mainUsername = user.addressName, !mainUsername.isEmpty {
-                    subtitle = "\(subtitle) • @\(mainUsername)"
+                var subtitleParts: [String] = []
+                if !XtzConfig.hidePhoneNumber, let phone = user.phone, !phone.isEmpty {
+                    subtitleParts.append(formatPhoneNumber(context: self.context, number: phone))
                 }
+                if let mainUsername = user.addressName, !mainUsername.isEmpty {
+                    subtitleParts.append("@\(mainUsername)")
+                }
+                if XtzConfig.showUserIds {
+                    subtitleParts.append("ID: \(user.id.id._internalGetInt64Value())")
+                }
+                let subtitle = subtitleParts.joined(separator: " • ")
                 subtitleStringText = subtitle
                 subtitleAttributes = MultiScaleTextState.Attributes(font: Font.regular(17.0), color: .white)
                 smallSubtitleAttributes = MultiScaleTextState.Attributes(font: Font.regular(16.0), color: .white, shadowColor: titleShadowColor)

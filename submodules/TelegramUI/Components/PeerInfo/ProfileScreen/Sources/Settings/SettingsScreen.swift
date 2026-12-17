@@ -476,8 +476,8 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
             return data?.hasSecretValues ?? false
         }
         let data = peerInfoScreenSettingsData(context: context, peerId: self.peerId, accountsAndPeers: self.accountsAndPeers.get() |> map { $0.1 }, activeSessionsContextAndCount: self.activeSessionsContextAndCount.get(), notificationExceptions: self.notificationExceptions.get(), privacySettings: self.privacySettings.get(), archivedStickerPacks: self.archivedPacks.get(), hasPassport: hasPassport, starsContext: self.starsContext, tonContext: self.tonContext)
-        self.dataDisposable = (combineLatest(queue: .mainQueue(), data, context.sharedContext.presentationData)
-        |> deliverOnMainQueue).startStrict(next: { [weak self] data, presentationData in
+        self.dataDisposable = (combineLatest(queue: .mainQueue(), data, context.sharedContext.presentationData, XtzConfig.changesSignal)
+        |> deliverOnMainQueue).startStrict(next: { [weak self] data, presentationData, xtzRevision in
             guard let self else {
                 return
             }
@@ -503,7 +503,7 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
                 self.appliedBackTitleStrings = presentationData.strings
                 self.navigationItem.backBarButtonItem = UIBarButtonItem(title: presentationData.strings.Common_Back, style: .plain, target: nil, action: nil)
             }
-            self.updateComponent(component: AnyComponent(SettingsScreenComponent(context: context, data: data, presentationData: presentationData)), transition: transition)
+            self.updateComponent(component: AnyComponent(SettingsScreenComponent(context: context, data: data, presentationData: presentationData, xtzRevision: xtzRevision)), transition: transition)
             // Today's `ready`: on the first data, so a tab switch waits for the filled page.
             if !self.didSetReady {
                 self.didSetReady = true

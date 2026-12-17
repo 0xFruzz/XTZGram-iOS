@@ -296,3 +296,123 @@ public func xtzArchiveController(context: AccountContext) -> ViewController {
     }
     return controller
 }
+
+private final class XtzEditHistoryArguments {
+    let copyText: (String) -> Void
+    init(copyText: @escaping (String) -> Void) {
+        self.copyText = copyText
+    }
+}
+
+private enum XtzEditHistorySection: Int32 {
+    case current
+    case versions
+}
+
+private enum XtzEditHistoryEntry: ItemListNodeEntry {
+    case currentHeader(String)
+    case currentText(String, String)
+    case versionsHeader(String)
+    case version(Int32, String, String)
+
+    var section: ItemListSectionId {
+        switch self {
+        case .currentHeader, .currentText:
+            return XtzEditHistorySection.current.rawValue
+        case .versionsHeader, .version:
+            return XtzEditHistorySection.versions.rawValue
+        }
+    }
+
+    var stableId: Int32 {
+        switch self {
+        case .currentHeader: return 0
+        case .currentText: return 1
+        case .versionsHeader: return 2
+        case let .version(index, _, _): return 100 + index
+        }
+    }
+
+    static func <(lhs: XtzEditHistoryEntry, rhs: XtzEditHistoryEntry) -> Bool {
+        return lhs.stableId < rhs.stableId
+    }
+
+    func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
+        let arguments = arguments as! XtzEditHistoryArguments
+        switch self {
+        case let .currentHeader(title), let .versionsHeader(title):
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: title, sectionId: self.section)
+        case let .currentText(display, raw), let .version(_, display, raw):
+            return ItemListMultilineTextItem(
+                presentationData: presentationData,
+                text: display,
+                enabledEntityTypes: [],
+                sectionId: self.section,
+                style: .blocks,
+                action: {
+                    arguments.copyText(raw)
+                }
+            )
+        }
+    }
+}
+
+public func xtzMessageEditHistoryController(context: AccountContext, currentText: String, history: [XtzArchivedMessage]) -> ViewController {
+    var presentControllerImpl: ((ViewController, PresentationContextType) -> Void)?
+
+    let arguments = XtzEditHistoryArguments(copyText: { text in
+        guard !text.isEmpty else { return }
+        UIPasteboard.general.string = text
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let undo = UndoOverlayController(
+            presentationData: presentationData,
+            content: .copy(text: presentationData.strings.Conversation_MessageCopied),
+            elevatedLayout: false,
+            action: { _ in return false }
+        )
+        presentControllerImpl?(undo, .current)
+    })
+
+    let formatter = DateFormatter()
+    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+
+    let signal = context.sharedContext.presentationData
+    |> deliverOnMainQueue
+    |> map { presentationData -> (ItemListControllerState, (ItemListNodeState, Any)) in
+        let isRu = presentationData.strings.baseLanguageCode.hasPrefix("ru")
+        var entries: [XtzEditHistoryEntry] = []
+
+        entries.append(.currentHeader(isRu ? "ТЕКУЩАЯ ВЕРСИЯ" : "CURRENT VERSION"))
+        let currentBody = currentText.isEmpty ? (isRu ? "[Пусто]" : "[Empty]") : currentText
+        entries.append(.currentText(currentBody, currentText))
+
+        entries.append(.versionsHeader(isRu ? "ПРЕДЫДУЩИЕ ВЕРСИИ (\(history.count))" : "PREVIOUS VERSIONS (\(history.count))"))
+        for (idx, item) in history.enumerated() {
+            let dateStr = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(item.archivedAt)))
+            let original = item.originalText.isEmpty ? item.mediaSummary : item.originalText
+            let display = "[\(dateStr)]\n\(original)"
+            entries.append(.version(Int32(idx), display, original))
+        }
+
+        let controllerState = ItemListControllerState(
+            presentationData: ItemListPresentationData(presentationData),
+            title: .text(isRu ? "История изменений" : "Edit History"),
+            leftNavigationButton: nil,
+            rightNavigationButton: nil,
+            backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back)
+        )
+        let listState = ItemListNodeState(
+            presentationData: ItemListPresentationData(presentationData),
+            entries: entries,
+            style: .blocks,
+            animateChanges: false
+        )
+        return (controllerState, (listState, arguments))
+    }
+
+    let controller = ItemListController(context: context, state: signal)
+    presentControllerImpl = { [weak controller] target, presentationContext in
+        controller?.present(target, in: presentationContext)
+    }
+    return controller
+}

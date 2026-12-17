@@ -28,15 +28,17 @@ final class SettingsScreenComponent: Component {
     let context: AccountContext
     let data: PeerInfoScreenData?
     let presentationData: PresentationData
+    let xtzRevision: Int
 
-    init(context: AccountContext, data: PeerInfoScreenData?, presentationData: PresentationData) {
+    init(context: AccountContext, data: PeerInfoScreenData?, presentationData: PresentationData, xtzRevision: Int = 0) {
         self.context = context
         self.data = data
         self.presentationData = presentationData
+        self.xtzRevision = xtzRevision
     }
 
     static func ==(lhs: SettingsScreenComponent, rhs: SettingsScreenComponent) -> Bool {
-        return lhs.context === rhs.context && lhs.data === rhs.data && lhs.presentationData === rhs.presentationData
+        return lhs.context === rhs.context && lhs.data === rhs.data && lhs.presentationData === rhs.presentationData && lhs.xtzRevision == rhs.xtzRevision
     }
 
     final class View: UIView, ProfilePageCoreHost {

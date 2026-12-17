@@ -37,6 +37,10 @@ private extension PresentationThemeBaseColor {
     }
 }
 
+public func xtzBerryPlumWallpaper() -> TelegramWallpaper {
+    return defaultBuiltinWallpaper(data: .variant9, colors: [0x1E1418, 0x361626, 0x160D12, 0x451D33], intensity: 40)
+}
+
 public func customizeDefaultDarkTintedPresentationTheme(theme: PresentationTheme, editing: Bool, title: String?, accentColor: UIColor?, backgroundColors: [UInt32], bubbleColors: [UInt32], animateBubbleColors: Bool?, wallpaper forcedWallpaper: TelegramWallpaper? = nil, baseColor: PresentationThemeBaseColor? = nil) -> PresentationTheme {
     if (theme.referenceTheme != .nightAccent) {
         return theme
@@ -153,12 +157,15 @@ public func customizeDefaultDarkTintedPresentationTheme(theme: PresentationTheme
         )
         list = list.withUpdated(
             blocksBackgroundColor: additionalBackgroundColor,
+            modalBlocksBackgroundColor: additionalBackgroundColor,
             plainBackgroundColor: additionalBackgroundColor,
+            modalPlainBackgroundColor: mainBackgroundColor,
             itemSecondaryTextColor: mainSecondaryTextColor?.withAlphaComponent(0.5),
             itemDisabledTextColor: mainSecondaryTextColor?.withAlphaComponent(0.5),
             itemAccentColor: accentColor,
             itemPlaceholderTextColor: mainSecondaryTextColor?.withAlphaComponent(0.5),
             itemBlocksBackgroundColor: mainBackgroundColor,
+            itemModalBlocksBackgroundColor: mainBackgroundColor,
             itemHighlightedBackgroundColor: mainSelectionColor,
             itemBlocksSeparatorColor: mainSeparatorColor,
             itemPlainSeparatorColor: mainSeparatorColor,
@@ -196,6 +203,12 @@ public func customizeDefaultDarkTintedPresentationTheme(theme: PresentationTheme
                 color1: accentColor,
                 color2: mainSecondaryTextColor?.withAlphaComponent(0.5),
                 color3: accentColor?.withMultiplied(hue: 1.038, saturation: 0.329, brightness: 0.33)
+            ),
+            itemInputField: list.itemInputField.withUpdated(
+                backgroundColor: mainInputColor,
+                strokeColor: mainInputColor,
+                placeholderColor: mainSecondaryColor,
+                controlColor: mainSecondaryColor
             )
         )
         chatList = chatList.withUpdated(
@@ -204,6 +217,7 @@ public func customizeDefaultDarkTintedPresentationTheme(theme: PresentationTheme
             itemBackgroundColor: additionalBackgroundColor,
             pinnedItemBackgroundColor: mainBackgroundColor,
             itemHighlightedBackgroundColor: mainSelectionColor,
+            pinnedItemHighlightedBackgroundColor: mainSelectionColor,
             itemSelectedBackgroundColor: mainSelectionColor,
             dateTextColor: mainSecondaryTextColor?.withAlphaComponent(0.5),
             messageTextColor: mainSecondaryTextColor?.withAlphaComponent(0.5),
@@ -221,6 +235,12 @@ public func customizeDefaultDarkTintedPresentationTheme(theme: PresentationTheme
             sectionHeaderFillColor: mainBackgroundColor,
             sectionHeaderTextColor: mainSecondaryTextColor?.withAlphaComponent(0.5),
             verifiedIconFillColor: accentColor,
+            pinnedArchiveAvatarColor: chatList.pinnedArchiveAvatarColor.withUpdated(
+                backgroundColors: chatList.pinnedArchiveAvatarColor.backgroundColors.withUpdated(
+                    topColor: accentColor?.withMultiplied(hue: 0.99, saturation: 0.65, brightness: 0.85),
+                    bottomColor: accentColor?.withMultiplied(hue: 1.01, saturation: 0.72, brightness: 0.55)
+                )
+            ),
             unpinnedArchiveAvatarColor: chatList.unpinnedArchiveAvatarColor.withUpdated(
                 backgroundColors: chatList.unpinnedArchiveAvatarColor.backgroundColors.withUpdated(
                     topColor: accentColor?.withMultiplied(hue: 0.985, saturation: 0.268, brightness: 0.47),
@@ -245,7 +265,22 @@ public func customizeDefaultDarkTintedPresentationTheme(theme: PresentationTheme
             inputClearButtonColor: mainSecondaryColor,
             checkContentColor: secondaryBadgeTextColor
         )
-        contextMenu = contextMenu.withUpdated(backgroundColor: mainBackgroundColor?.withAlphaComponent(0.78))
+        contextMenu = PresentationThemeContextMenu(
+            dimColor: contextMenu.dimColor,
+            backgroundColor: mainBackgroundColor?.withAlphaComponent(0.78) ?? contextMenu.backgroundColor,
+            itemSeparatorColor: contextMenu.itemSeparatorColor,
+            sectionSeparatorColor: contextMenu.sectionSeparatorColor,
+            itemBackgroundColor: contextMenu.itemBackgroundColor,
+            itemHighlightedBackgroundColor: contextMenu.itemHighlightedBackgroundColor,
+            primaryColor: contextMenu.primaryColor,
+            secondaryColor: contextMenu.secondaryColor,
+            destructiveColor: contextMenu.destructiveColor,
+            badgeFillColor: accentColor ?? contextMenu.badgeFillColor,
+            badgeForegroundColor: secondaryBadgeTextColor,
+            badgeInactiveFillColor: mainSecondaryTextColor?.withAlphaComponent(0.4) ?? contextMenu.badgeInactiveFillColor,
+            badgeInactiveForegroundColor: secondaryBadgeTextColor,
+            extractedContentTintColor: contextMenu.extractedContentTintColor
+        )
         inAppNotification = inAppNotification.withUpdated(
             fillColor: mainBackgroundColor,
             expandedNotification: inAppNotification.expandedNotification.withUpdated(navigationBar: inAppNotification.expandedNotification.navigationBar.withUpdated(
@@ -414,7 +449,8 @@ public func customizeDefaultDarkTintedPresentationTheme(theme: PresentationTheme
             outgoingCheckColor: outgoingCheckColor,
             shareButtonFillColor: additionalBackgroundColor.flatMap { PresentationThemeVariableColor(color: $0.withAlphaComponent(0.5)) },
             shareButtonStrokeColor: buttonStrokeColor.flatMap { PresentationThemeVariableColor(color: $0) },
-            selectionControlColors: chat.message.selectionControlColors.withUpdated(fillColor: accentColor)
+            selectionControlColors: chat.message.selectionControlColors.withUpdated(fillColor: accentColor),
+            stickerPlaceholderColor: mainBackgroundColor.flatMap { PresentationThemeVariableColor(color: $0.withAlphaComponent(0.5)) }
         ),
         
         serviceMessage: chat.serviceMessage.withUpdated(
@@ -435,6 +471,7 @@ public func customizeDefaultDarkTintedPresentationTheme(theme: PresentationTheme
         ),
         inputPanel: chat.inputPanel.withUpdated(
             panelBackgroundColor: mainBackgroundColor?.withAlphaComponent(0.9),
+            panelBackgroundColorNoWallpaper: additionalBackgroundColor,
             panelSeparatorColor: mainSeparatorColor,
             panelControlAccentColor: accentColor,
             panelControlColor: UIColor(rgb: 0xffffff),
