@@ -1936,11 +1936,6 @@ public func peerInfoScreenData(
             }
             
             let profileGiftsContext = ProfileGiftsContext(account: context.account, peerId: peerId)
-    let settingsGiftsCount: Signal<Int32?, NoError> = profileGiftsContext.state
-    |> map { state -> Int32? in
-        return state.filter == .All ? state.count : nil
-    }
-    |> distinctUntilChanged
             let profileGiftsCollectionsContext = ProfileGiftsCollectionsContext(account: context.account, peerId: peerId, allGiftsContext: profileGiftsContext)
             
             let personalChannel = peerInfoPersonalOrLinkedChannel(context: context, peerId: peerId, isSettings: false)
