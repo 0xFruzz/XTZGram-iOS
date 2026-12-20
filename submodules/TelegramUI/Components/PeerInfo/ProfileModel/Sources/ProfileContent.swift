@@ -234,6 +234,10 @@ public struct ProfileSnapshot: Equatable {
     public var isMediaOnly: Bool = false
     /// My Profile (slice 7b, today's `isMyProfile`): the user layout without the contact rows, the rows' own menus.
     public var isMyProfile: Bool = false
+    /// XTZGram: public profile gifts count (`CachedUserData.starGiftsCount` / `CachedChannelData.starGiftsCount`).
+    public var starGiftsCount: Int32?
+    /// XTZGram: total gifts count including hidden gifts from `ProfileGiftsContext` (falls back to `starGiftsCount`).
+    public var totalGiftsCount: Int32?
     /// A media-only page's title kind (its avatar: Saved Messages' or My Notes' icon, else the saved peer's).
     public var savedMessagesTitle: ProfileSavedMessagesTitle?
 
@@ -275,6 +279,8 @@ public enum ProfileInfoRow: Equatable {
     case phone(String, isAnonymous: Bool)
     case username(main: String, additional: [String])
     case birthday(String, isToday: Bool)
+    /// XTZGram: exact gift count row (total + optional public count when user has hidden gifts).
+    case giftsCount(total: Int32, publicCount: Int32?)
     case fakeWarning
     case scamWarning
     /// A bot's (`UserInfo_FakeBotWarning`, `UserInfo_ScamBotWarning`).
@@ -404,6 +410,9 @@ public func profileContent(_ s: ProfileSnapshot) -> ProfileContent {
     }
     if let birthday = s.birthday {
         infoRows.append(.birthday(birthday.text, isToday: birthday.isToday))
+    }
+    if let totalGifts = s.totalGiftsCount ?? s.starGiftsCount, totalGifts > 0 || s.isMyProfile {
+        infoRows.append(.giftsCount(total: totalGifts, publicCount: s.isMyProfile ? s.starGiftsCount : nil))
     }
     // A bot's footer under the info card, or its providers' card, moves the rows after them to the trailing card
     // (today's `currentPeerInfoSection = .peerInfoTrailing`).

@@ -250,6 +250,9 @@ extension ProfileSnapshot {
         self.hasVerification = cachedUserData?.verification != nil
         self.isHiddenStatus = data.status?.isHiddenStatus ?? false
         self.walletBalanceNano = cachedUserData?.walletCard?.balance
+        let xtzStateGiftsCount: Int32? = (data.profileGiftsContext?.currentState?.filter == .All) ? data.profileGiftsContext?.currentState?.count : nil
+        self.starGiftsCount = cachedUserData?.starGiftsCount
+        self.totalGiftsCount = xtzStateGiftsCount ?? cachedUserData?.starGiftsCount
         self.isSuspiciousPeer = cachedUserData?.isSuspiciousPeer ?? false
         self.hasHiddenCommunityPrefix = hasHiddenCommunityPrefix
         self.emojiStatusFileId = badges.emojiStatusFileId
@@ -276,7 +279,8 @@ extension ProfileSnapshot {
             // My Profile (slice 7b, O §2-§4): the constant "online", no buttons, no contact rows, the rows' own menus;
             // nothing to report. Edit mode is Task 3's.
             self.isMyProfile = true
-            self.statusText = strings.Presence_online
+            let baseOnline = strings.Presence_online
+            self.statusText = xtzExtraParts.isEmpty ? baseOnline : "\(baseOnline) • \(xtzExtraParts.joined(separator: " • "))"
             self.buttons = []
             self.headerHasMore = false
             self.canReport = false

@@ -1480,8 +1480,12 @@ public final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizer
                         if let gifts = data?.profileGiftsContext?.currentState?.gifts.prefix(3) {
                             icons = Array(gifts)
                         }
+                        let stateGiftsCount: Int32? = (data?.profileGiftsContext?.currentState?.filter == .All) ? data?.profileGiftsContext?.currentState?.count : nil
+                        let cachedGiftsCount: Int32? = (data?.cachedData as? CachedUserData)?.starGiftsCount ?? (data?.cachedData as? CachedChannelData)?.starGiftsCount
+                        let effectiveGiftsCount: Int32 = stateGiftsCount ?? cachedGiftsCount ?? 0
+                        let giftsTabTitle: String = effectiveGiftsCount > 0 ? "\(presentationData.strings.PeerInfo_PaneGifts) (\(effectiveGiftsCount))" : presentationData.strings.PeerInfo_PaneGifts
                         content = .custom(AnyComponent(
-                            GiftsTabItemComponent(context: self.context, icons: icons, title: presentationData.strings.PeerInfo_PaneGifts, theme: presentationData.theme, tintsTitle: self.tintsTabTitles)
+                            GiftsTabItemComponent(context: self.context, icons: icons, title: giftsTabTitle, theme: presentationData.theme, tintsTitle: self.tintsTabTitles)
                         ))
                         canReorder = true
                     case .polls:

@@ -213,6 +213,26 @@ func infoItems(
                 interaction.requestLayout(animated)
             }))
         }
+        let xtzCachedGiftsCount = (data.cachedData as? CachedUserData)?.starGiftsCount
+        let xtzStateGiftsCount = (data.profileGiftsContext?.currentState?.filter == .All) ? data.profileGiftsContext?.currentState?.count : nil
+        if let totalGifts = xtzStateGiftsCount ?? xtzCachedGiftsCount, totalGifts > 0 || user.id == context.account.peerId {
+            let isRu = presentationData.strings.baseLanguageCode.hasPrefix("ru")
+            let giftsLabel = isRu ? "Подарки в профиле" : presentationData.strings.PeerInfo_PaneGifts
+            let giftsText: String
+            if user.id == context.account.peerId, let publicCount = xtzCachedGiftsCount, publicCount != totalGifts {
+                let hidden = max(0, totalGifts - publicCount)
+                giftsText = isRu
+                    ? "\(totalGifts) (видимых: \(publicCount), скрыто: \(hidden))"
+                    : "\(totalGifts) (shown: \(publicCount), hidden: \(hidden))"
+            } else {
+                giftsText = presentationData.strings.SharedMedia_GiftCount(totalGifts)
+            }
+            items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: 9903, label: giftsLabel, text: giftsText, textColor: .accent, action: { _, _ in
+                UIPasteboard.general.string = "\(totalGifts)"
+            }, requestLayout: { animated in
+                interaction.requestLayout(animated)
+            }))
+        }
         if let mainUsername = user.addressName {
             var additionalUsernames: String?
             let usernames = user.usernames.filter { $0.isActive && $0.username != mainUsername }

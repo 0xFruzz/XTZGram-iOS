@@ -153,6 +153,8 @@ final class ProfileScreenComponent: Component {
             return "username"
         case .birthday:
             return "birthday"
+        case .giftsCount:
+            return "giftsCount"
         case .fakeWarning, .fakeBotWarning:
             return "fake"
         case .scamWarning, .scamBotWarning:
@@ -271,6 +273,24 @@ final class ProfileScreenComponent: Component {
             case let .birthday(text, isToday):
                 label = isToday ? strings.UserInfo_BirthdayToday : strings.UserInfo_Birthday
                 value = text
+            case let .giftsCount(total, publicCount):
+                let isRu = strings.baseLanguageCode.hasPrefix("ru")
+                label = isRu ? "Подарки в профиле" : strings.PeerInfo_PaneGifts
+                let formatter = NumberFormatter()
+                formatter.numberStyle = .decimal
+                formatter.groupingSeparator = " "
+                let fmt: (Int32) -> String = { n in
+                    return formatter.string(from: NSNumber(value: n)) ?? "\(n)"
+                }
+                if let publicCount, publicCount != total {
+                    let hidden = max(0, total - publicCount)
+                    value = isRu
+                        ? "\(fmt(total)) (видимых: \(fmt(publicCount)), скрыто: \(fmt(hidden)))"
+                        : "\(fmt(total)) (shown: \(fmt(publicCount)), hidden: \(fmt(hidden)))"
+                } else {
+                    value = strings.SharedMedia_GiftCount(total)
+                }
+                valueText = NSAttributedString(string: value, attributes: ProfileInfoCardView.valueAttributes(color: colors.accentAction))
             case .fakeWarning:
                 label = ""
                 value = strings.UserInfo_FakeUserWarning
@@ -383,7 +403,7 @@ final class ProfileScreenComponent: Component {
                 icon: icon,
                 collapse: collapse,
                 handleSpoilers: handleSpoilers,
-                hasTap: interaction.tap != .none,
+                hasTap: interaction.tap != .none || rowId == "giftsCount",
                 hasMenu: !interaction.menu.isEmpty,
                 accessibilityLabel: label.isEmpty ? value : "\(label), \(value)",
                 accessibilityMoreLabel: strings.Common_More,
@@ -4033,7 +4053,18 @@ final class ProfileScreenComponent: Component {
         }
 
         private func infoRowTapped(_ id: String, view: UIView) {
-            guard let controller = self.controller, let interaction = self.infoInteractions[id] else {
+            guard let controller = self.controller else {
+                return
+            }
+            if id == "giftsCount" {
+                if let paneContainer = controller.actionEnvironment.paneContainer {
+                    paneContainer.pendingSwitchToPaneKey = .gifts
+                    self.state?.updated(transition: ComponentTransition(animation: .curve(duration: 0.35, curve: .slide)))
+                    let _ = paneContainer.requestExpandTabs?()
+                }
+                return
+            }
+            guard let interaction = self.infoInteractions[id] else {
                 return
             }
             switch interaction.tap {

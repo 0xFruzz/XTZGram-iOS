@@ -619,9 +619,13 @@ public final class PeerInfoGiftsPaneNode: ASDisplayNode, PeerInfoPaneNode, PeerI
             let hasNonEmptyCollections = self.collections?.contains(where: { $0.count > 0 }) ?? false
             if let collections = self.collections, !collections.isEmpty && (hasNonEmptyCollections || canEditCollections) {
                 var tabSelectorItems: [TabSelectorComponent.Item] = []
+                let allGiftsCount = self.profileGifts.currentState?.count ?? 0
+                let allGiftsTitle = allGiftsCount > 0
+                    ? "\(params.presentationData.strings.PeerInfo_Gifts_Collections_All) (\(allGiftsCount))"
+                    : params.presentationData.strings.PeerInfo_Gifts_Collections_All
                 tabSelectorItems.append(TabSelectorComponent.Item(
                     id: AnyHashable(GiftCollection.all.rawValue),
-                    title: params.presentationData.strings.PeerInfo_Gifts_Collections_All
+                    title: allGiftsTitle
                 ))
                                 
                 var effectiveCollections: [StarGiftCollection] = collections
@@ -643,13 +647,14 @@ public final class PeerInfoGiftsPaneNode: ASDisplayNode, PeerInfoPaneNode, PeerI
                     if !canEditCollections && collection.count == 0 {
                         continue
                     }
+                    let collectionTitle = collection.count > 0 ? "\(collection.title) (\(collection.count))" : collection.title
                     tabSelectorItems.append(TabSelectorComponent.Item(
                         id: AnyHashable(GiftCollection.collection(collection.id).rawValue),
                         content: .component(AnyComponent(
                             CollectionTabItemComponent(
                                 context: self.context,
                                 icon: collection.icon.flatMap { .collection($0) },
-                                title: collection.title,
+                                title: collectionTitle,
                                 theme: params.presentationData.theme
                             )
                         )),

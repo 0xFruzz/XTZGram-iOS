@@ -981,6 +981,11 @@ public func peerInfoScreenSettingsData(context: AccountContext, peerId: EnginePe
     }
     
     let profileGiftsContext = ProfileGiftsContext(account: context.account, peerId: peerId)
+    let settingsGiftsCount: Signal<Int32?, NoError> = profileGiftsContext.state
+    |> map { state -> Int32? in
+        return state.filter == .All ? state.count : nil
+    }
+    |> distinctUntilChanged
     
     let businessConnectedBot = context.engine.data.subscribe(
         TelegramEngine.EngineData.Item.Peer.BusinessConnectedBot(id: context.account.peerId)
@@ -1023,9 +1028,10 @@ public func peerInfoScreenSettingsData(context: AccountContext, peerId: EnginePe
         starsState,
         tonState,
         businessConnectedBot,
-        walletBalance
+        combineLatest(walletBalance, settingsGiftsCount)
     )
-    |> map { peerView, accountsAndPeers, accountSessions, privacySettings, sharedPreferences, notifications, stickerPacks, hasPassport, accountPreferences, suggestions, limits, hasPassword, isPowerSavingEnabled, hasStories, bots, personalChannel, starsState, tonState, businessConnectedBot, walletBalance -> PeerInfoScreenData in
+    |> map { peerView, accountsAndPeers, accountSessions, privacySettings, sharedPreferences, notifications, stickerPacks, hasPassport, accountPreferences, suggestions, limits, hasPassword, isPowerSavingEnabled, hasStories, bots, personalChannel, starsState, tonState, businessConnectedBot, walletBalanceAndGiftsCount -> PeerInfoScreenData in
+        let (walletBalance, _) = walletBalanceAndGiftsCount
         let (notificationExceptions, notificationsAuthorizationStatus, notificationsWarningSuppressed, contactsWarning) = notifications
         let (featuredStickerPacks, archivedStickerPacks) = stickerPacks
         
@@ -1593,6 +1599,17 @@ public func peerInfoScreenData(
                 walletBalance = .single(nil)
             }
 
+            let profileGiftsCountSignal: Signal<Int32?, NoError>
+            if let profileGiftsContext {
+                profileGiftsCountSignal = profileGiftsContext.state
+                |> map { state -> Int32? in
+                    return state.filter == .All ? state.count : nil
+                }
+                |> distinctUntilChanged
+            } else {
+                profileGiftsCountSignal = .single(nil)
+            }
+
             let forcedLinkedCommunityId = Atomic<EnginePeer.Id?>(value: nil)
             
             return combineLatest(
@@ -1617,15 +1634,15 @@ public func peerInfoScreenData(
                 premiumGiftOptions,
                 webAppPermissions,
                 savedMusicContext.state,
-                combineLatest(businessConnectedBot, walletBalance, agentState)
+                combineLatest(businessConnectedBot, walletBalance, agentState, profileGiftsCountSignal)
             )
             |> mapToSignal { peerView, availablePanes, globalNotificationSettings, encryptionKeyFingerprint, status, hasStories, hasStoryArchive, recommendedBots, accountIsPremium, savedMessagesPeer, hasSavedMessagesChats, hasSavedMessages, hasSavedMessageTags, hasBotPreviewItems, personalChannel, privacySettings, starsRevenueContextAndState, revenueContextAndState, premiumGiftOptions, webAppPermissions, savedMusicState, businessConnectedBotAndWalletBalanceAndAgentState -> Signal<PeerInfoScreenData, NoError> in
-                let (businessConnectedBot, walletBalance, agentState) = businessConnectedBotAndWalletBalanceAndAgentState
+                let (businessConnectedBot, walletBalance, agentState, profileGiftsCount) = businessConnectedBotAndWalletBalanceAndAgentState
                 var availablePanes = availablePanes
                 if isMyProfile {
                     availablePanes?.insert(.stories, at: 0)
                     if availablePanes != nil, profileGiftsContext != nil, let cachedData = peerView.cachedData as? CachedUserData {
-                        if let starGiftsCount = cachedData.starGiftsCount, starGiftsCount > 0 {
+                        if (cachedData.starGiftsCount ?? 0) > 0 || (profileGiftsCount ?? 0) > 0 {
                             availablePanes?.insert(.gifts, at: 1)
                         }
                     }
@@ -1919,6 +1936,11 @@ public func peerInfoScreenData(
             }
             
             let profileGiftsContext = ProfileGiftsContext(account: context.account, peerId: peerId)
+    let settingsGiftsCount: Signal<Int32?, NoError> = profileGiftsContext.state
+    |> map { state -> Int32? in
+        return state.filter == .All ? state.count : nil
+    }
+    |> distinctUntilChanged
             let profileGiftsCollectionsContext = ProfileGiftsCollectionsContext(account: context.account, peerId: peerId, allGiftsContext: profileGiftsContext)
             
             let personalChannel = peerInfoPersonalOrLinkedChannel(context: context, peerId: peerId, isSettings: false)

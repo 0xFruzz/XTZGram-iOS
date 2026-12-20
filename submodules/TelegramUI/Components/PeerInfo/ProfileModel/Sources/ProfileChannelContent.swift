@@ -54,6 +54,9 @@ func profileChannelContent(_ s: ProfileSnapshot, channel: ProfileChannelSnapshot
     if let link = channel.link, !link.main.isEmpty {
         infoRows.append(.groupLink(main: link.main, additional: link.additional))
     }
+    if let totalGifts = s.totalGiftsCount ?? s.starGiftsCount, totalGifts > 0 {
+        infoRows.append(.giftsCount(total: totalGifts, publicCount: nil))
+    }
     if channel.hasCachedData {
         let hasDescription = !(channel.description ?? "").isEmpty
         if s.isFake {

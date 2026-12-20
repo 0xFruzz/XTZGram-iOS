@@ -206,6 +206,9 @@ extension ProfileSnapshot {
         }
         self.channel = channelWithMenu
         self.canEdit = isCreator || isAdmin
+        let xtzChannelStateGiftsCount: Int32? = (data.profileGiftsContext?.currentState?.filter == .All) ? data.profileGiftsContext?.currentState?.count : nil
+        self.starGiftsCount = cachedData?.starGiftsCount
+        self.totalGiftsCount = xtzChannelStateGiftsCount ?? cachedData?.starGiftsCount
     }
 }
 
